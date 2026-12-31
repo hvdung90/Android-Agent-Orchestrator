@@ -180,11 +180,57 @@ class GraphTests(unittest.TestCase):
         p = plan()
         s = session(p)
         s["task_graph"]["tasks"]["A"] = {"status": "pending", "failed_fix_rounds": 2}
+        self.assertEqual(graph.advise(p, s)["waiting"]["A"], ["retry_limit_reached"])
+        s["task_graph"]["tasks"]["A"]["failed_fix_rounds"] = 1
         self.assertEqual(graph.advise(p, s)["suggested_task"], "A")
-        s["task_graph"]["retry_limit"] = 2
+        s["task_graph"]["retry_limit"] = 1
         self.assertIsNone(graph.advise(p, s)["suggested_task"])
         s["task_graph"]["budget_exhausted"] = True
         self.assertIn("budget_exhausted", graph.advise(p, s)["hold_reasons"])
+
+    def test_active_task_at_the_limit_is_a_visible_hold(self):
+        p = plan()
+        s = session(p)
+        s["task_graph"]["tasks"]["A"] = {"status": "in_progress", "failed_fix_rounds": 2}
+        self.assertIn("fix_limit_reached", graph.advise(p, s)["hold_reasons"])
+        s["task_graph"]["tasks"]["A"].update(status="complete", evidence_refs=["log"])
+        self.assertNotIn("fix_limit_reached", graph.advise(p, s)["hold_reasons"])
+
+    def test_only_a_recorded_human_decision_raises_the_limit(self):
+        p = plan()
+        s = session(p)
+        s["task_graph"]["tasks"]["A"] = {"status": "pending", "failed_fix_rounds": 2}
+        s["task_graph"]["retry_limit"] = 9
+        self.assertIsNone(graph.advise(p, s)["suggested_task"])
+        s["fix_round_limit"] = 3
+        for source in (None, "default", "human:", "human:   ", "agent: ok"):
+            s["fix_round_limit_source"] = source
+            r = graph.advise(p, s)
+            self.assertIn("fix_round_limit_source_required", r["hold_reasons"])
+            self.assertEqual(r["waiting"]["A"], ["retry_limit_reached"])
+        s["fix_round_limit_source"] = "human: try the repository layer instead"
+        self.assertEqual(graph.advise(p, s)["suggested_task"], "A")
+
+    def test_session_symptom_counts_hold_and_are_validated(self):
+        p = plan()
+        s = session(p)
+        s["failed_fix_rounds"] = {"npe-on-back": 1, "empty-list": 1}
+        self.assertEqual(graph.advise(p, s)["suggested_task"], "A")
+        s["failed_fix_rounds"]["empty-list"] = 2
+        self.assertIn("fix_limit_reached", graph.advise(p, s)["hold_reasons"])
+        for field, bad in (("failed_fix_rounds", []), ("failed_fix_rounds", {"x": -1}), ("failed_fix_rounds", {"x": True}),
+                           ("failed_fix_rounds", {" ": 1}), ("fix_round_limit", 0), ("fix_round_limit", True)):
+            with self.subTest(field=field, bad=bad), self.assertRaises(graph.GraphError):
+                graph.advise(p, {**session(p), field: bad})
+
+    def test_retry_limit_also_tightens_symptom_counts(self):
+        p = plan()
+        s = session(p)
+        s["failed_fix_rounds"] = {"crash": 1}
+        self.assertEqual(graph.advise(p, s)["suggested_task"], "A")
+        s["task_graph"]["retry_limit"] = 1
+        r = graph.advise(p, s)
+        self.assertEqual((r["suggested_task"], r["hold_reasons"]), (None, ["fix_limit_reached"]))
 
     def test_no_state_does_not_reconstruct_progress(self):
         p = plan()

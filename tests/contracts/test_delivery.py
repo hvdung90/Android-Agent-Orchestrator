@@ -162,5 +162,92 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(before,{str(f):f.read_bytes() for f in self.repo.rglob('*') if f.is_file() and '.git' not in f.parts})
 
 
+class FastDeliveryTests(unittest.TestCase):
+    """FAST drafts its PR handoff from session.json `fast_checks`, without a plan."""
+
+    capture=DeliveryTests.capture
+
+    def setUp(self):
+        DeliveryTests.setUp(self)
+        self.session={'task_id':'FIX-7','stage_id':'6_qa_gate','stage_reached':6,'stage_status':'in_progress',
+                      'workflow_mode':'fast','requirements_approved':True,'approval_source':'jira:FIX-7@r1',
+                      'code_owner':'dev','branch':'fix','independent_review':{'status':'not_required'},
+                      'fast_checks':{'search':{'ac':'AC-01 back keeps the query','module':':search','variant':'debug',
+                                               'expected':['Search#find'],'inputs':['src'],'record':'evidence/A.json'}}}
+
+    def inspect(self):
+        return delivery.inspect(None,self.session,self.repo)
+
+    def test_draft_maps_ac_to_verified_evidence(self):
+        self.capture()
+        original=copy.deepcopy(self.session)
+        r=self.inspect()
+        self.assertEqual([(c['ac'],c['status']) for c in r['checks']],[('AC-01 back keeps the query','PASS')])
+        self.assertEqual((r['handoff_holds'],r['merge_ready']),([],False))
+        self.assertEqual(self.session,original)
+        text=delivery.render(r)
+        for expected in ('AC-01 back keeps the query','jira:FIX-7@r1','not\\_required'):
+            self.assertIn(expected,text)
+        for noise in ('fast\\_uses\\_single\\_task','Next task advice'):
+            self.assertNotIn(noise,text)
+
+    def test_stale_or_failed_evidence_is_a_hold(self):
+        self.capture()
+        (self.repo/'src/new.kt').write_text('untracked')
+        r=self.inspect()
+        self.assertEqual(r['checks'][0]['status'],'NOT_RUN')
+        self.assertIn('completed_tasks_need_evidence_review',r['handoff_holds'])
+
+    def test_unfinished_or_unapproved_or_exhausted_session_holds(self):
+        self.capture()
+        cases=(({'stage_id':'4_implementation','stage_reached':4},'implementation_not_complete'),
+               ({'requirements_approved':False},'requirements_approval_required'),
+               ({'approval_source':None},'approval_source_required'),
+               ({'failed_fix_rounds':{'x':2}},'fix_limit_reached'),
+               ({'stage_status':'blocked'},'stage_blocked'))
+        base=self.session
+        for change,hold in cases:
+            with self.subTest(hold=hold):
+                self.session={**base,**change}
+                r=self.inspect()
+                self.assertIn(hold,r['handoff_holds'])
+                self.assertIn(delivery.cell(hold),delivery.render(r))
+
+    def test_unknown_stage_number_is_not_treated_as_implemented(self):
+        self.session['fast_checks']['search']['record']=None
+        for stage in (float('nan'),float('inf'),4.7,True,None):
+            with self.subTest(stage=stage):
+                self.session['stage_reached']=stage
+                self.assertIn('implementation_not_complete',self.inspect()['handoff_holds'])
+
+    def test_without_checks_the_draft_says_so(self):
+        del self.session['fast_checks']
+        r=self.inspect()
+        self.assertEqual((r['checks'],r['handoff_holds']),([],['fast_checks_not_recorded']))
+        self.assertIn('No planned local evidence',delivery.render(r))
+
+    def test_ac_label_is_optional_but_validated(self):
+        self.capture()
+        self.session['fast_checks']['search'].pop('ac')
+        self.assertEqual(self.inspect()['checks'][0]['ac'],'session.json requirements')
+        self.session['fast_checks']['search']['ac']=3
+        with self.assertRaises(ValueError):
+            self.inspect()
+
+    def test_cli_plan_is_optional_only_for_fast(self):
+        self.capture()
+        path=self.repo/'session.json'
+        command=[sys.executable,str(ROOT/'scripts/delivery.py'),'--repo',str(self.repo),'--session',str(path)]
+        path.write_text(json.dumps(self.session))
+        r=subprocess.run(command,text=True,capture_output=True)
+        self.assertEqual(r.returncode,0,r.stderr)
+        self.assertIn('AC-01',r.stdout)
+        for change in ({'workflow_mode':'standard'},{'approval_source':'\ud800'}):
+            path.write_text(json.dumps({**self.session,**change}))
+            r=subprocess.run(command,text=True,capture_output=True)
+            self.assertEqual((r.returncode,r.stdout),(2,''),r.stderr)
+            self.assertNotIn('Traceback',r.stderr)
+
+
 if __name__=='__main__':
     unittest.main()

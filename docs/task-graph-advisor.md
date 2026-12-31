@@ -57,8 +57,11 @@ A task reopened to `pending` makes declared
 descendant completions require review. Missing progress remains pending. A
 crash after a test run never reconstructs completion from the log automatically.
 
-Retry limits are optional and have no default. To simulate the two-round
-proposal, set `retry_limit: 2` and maintain `failed_fix_rounds` per task. Count
+The fix-round limit defaults to 2 (`refs/stage-contracts.md § Fix-round limit`).
+Maintain `failed_fix_rounds` per task or per symptom in the session.
+`retry_limit` can only tighten the limit; raising it needs the Dev's recorded
+decision in `fix_round_limit` and `fix_round_limit_source`. A task at the limit
+that is not in progress waits while independent tasks can still be suggested. Count
 only a code fix followed by a real reproduction test that still fails for
 the same symptom. Infrastructure failures do not increment this count.
 The advisor checks declared counts but does not operate a retry loop.

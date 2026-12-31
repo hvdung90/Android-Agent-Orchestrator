@@ -256,7 +256,7 @@ keep checklist order; `fast` keeps its single task.
 
 ### Stage 4 — Implementation Lock with Android TDD
 
-Single code owner. Gate E.5 RED evidence is mandatory per task before product code unless a row of `refs/compliance-policy.md § TDD exemption table` applies (that table is the only definition of exemptions and their AUTO-SKIP/CONFIRM-SKIP tier). Load `refs/stage-contracts.md § Stage 4`, `refs/contracts-and-artifacts.md § Gate E.5`, `refs/compliance-policy.md`, and `refs/android-cli-compatibility.md` before Android Studio commands.
+Single code owner. Gate E.5 RED evidence is mandatory per task before product code unless a row of `refs/compliance-policy.md § TDD exemption table` applies (that table is the only definition of exemptions and their AUTO-SKIP/CONFIRM-SKIP tier). The same failure gets at most 2 failed fix rounds, then the Dev decides (`refs/stage-contracts.md § Fix-round limit`). Load `refs/stage-contracts.md § Stage 4`, `refs/contracts-and-artifacts.md § Gate E.5`, `refs/compliance-policy.md`, and `refs/android-cli-compatibility.md` before Android Studio commands.
 
 ### Stage 5 — Verify
 

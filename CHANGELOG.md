@@ -11,6 +11,13 @@
   `fast`; expectations come from the optional `session.json.fast_checks`. The
   report shows the recorded approval source. Sessions without the field report
   `fast_checks_not_recorded` and keep manual recovery.
+- **Two failed fix rounds, then the Dev decides.** Every mode now stops after 2
+  failed fixes of the same symptom, counted in `session.json.failed_fix_rounds`.
+  Raising the limit needs a recorded human decision. The helpers report
+  `fix_limit_reached`. Task graphs without `retry_limit`, previously unlimited,
+  now use this default, and `retry_limit` can only tighten it.
+- **`scripts/delivery.py` drafts `fast` handoffs** without `--plan`, from
+  `fast_checks` (new optional `ac` label), and lists the holds before handoff.
 - **`standard` records the Dev's plan approval.** `plan_approval` is now required
   before Stage 4 in `standard` (the Dev, once) as well as `governed` (Tech Lead),
   with a Jira comment or PR link, as team workflow v0.4 requires for tier M.

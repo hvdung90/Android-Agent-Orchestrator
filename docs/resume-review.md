@@ -55,6 +55,10 @@ with the ticket before relying on it. A missing approval or source is a hold, an
 so is `fast_checks_not_recorded`, which leaves recovery manual. The expectations
 sit in a file the agent can edit, so they are weaker than a separately approved plan.
 
+In every mode the report shows `failed_fix_rounds`. When a symptom has reached the
+[fix-round limit](../refs/stage-contracts.md#fix-round-limit), the next action is
+`dev_decision_required`, so a new session does not start the count again.
+
 ## Interrupted after a check ran
 
 If the session has a `check_records` pointer, the helper verifies that record

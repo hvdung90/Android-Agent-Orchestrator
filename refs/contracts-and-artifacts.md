@@ -593,9 +593,8 @@ per-task session. Do not add another queue file. Its fields are:
   `status: pending | in_progress | complete | blocked`. `complete` requires
   nonempty `evidence_refs`; `blocked` requires a `reason`. Optional
   `failed_fix_rounds` is a nonnegative integer for the same symptom.
-- Optional `retry_limit`: a positive integer with no default. Setting `2`
-  opts into the two-round experiment. Only actual failed code-fix/retest rounds
-  count. Infrastructure failures are recorded separately.
+- Optional `retry_limit`: a positive integer that can only tighten the session's
+  fix-round limit (default 2, `refs/stage-contracts.md § Fix-round limit`).
 - Optional `budget_exhausted`: boolean, maintained from the agreed budget.
 
 Use `scripts/task_graph.py --plan <plan> --session <session>` only after the
@@ -1121,9 +1120,10 @@ is updated automatically. Legacy records and workflows remain unchanged.
 **FAST bindings.** `fast` has no plan file, so the optional `fast_checks` field
 of `session.json` holds them, keyed by check ID. Each entry has `module`,
 `variant`, exact `expected` testcase IDs, `inputs`, and `record` (repo-relative
-path, null until captured). Write the expectations before the first product-code
-edit; only `record` changes afterwards. `scripts/resume.py` reads them when
-`--plan` is omitted. Example and limits: `docs/resume-review.md`.
+path, null until captured), plus an optional `ac` label naming the AC it covers.
+Write the expectations before the first product-code
+edit; only `record` changes afterwards. `scripts/resume.py` and
+`scripts/delivery.py` read them when `--plan` is omitted. Example and limits: `docs/resume-review.md`.
 
 `scripts/android_verify.py` can supply a connected Android check through this
 runner. The optional `attachment_hashes` record field maps repo-relative context
@@ -1374,6 +1374,9 @@ In-progress task state — allows resume after an interruption.
   "blocker": "null | <human-readable reason>",
   "partial_outputs": [],
   "fast_checks": null,  // fast mode only, optional: planned local JUnit checks so resume.py can review the task without a plan file — § Optional local JUnit evidence
+  "failed_fix_rounds": {},  // every mode: {"<symptom>": count} for symptoms still failing — refs/stage-contracts.md § Fix-round limit
+  "fix_round_limit": null,  // null = 2; a higher value needs fix_round_limit_source
+  "fix_round_limit_source": null,  // "human: <decision and where it was given>"
   "context": null,  // fast mode only: holds sparse context-pack content (same fields as context-pack.json, sparse rules apply); null otherwise. Legacy sessions with workflow_mode "micro" are read as "fast".
   "telemetry": {    // running counters for § retro-log.jsonl; paths and counts only, never content
     "policy_reads": [],       // {path, section|null} each time a skill-pack file or section is opened

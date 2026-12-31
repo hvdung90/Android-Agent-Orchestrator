@@ -84,6 +84,15 @@ class ResumeTests(unittest.TestCase):
         self.assertEqual(r['tasks'][0]['action'],'collect_or_diagnose_evidence')
         self.assertEqual(r['tasks'][0]['passing_checks'],[])
 
+    def test_task_count_at_limit_asks_the_dev_whatever_its_status(self):
+        for entry in ({'status':'pending'},{'status':'blocked','reason':'same crash'},{'status':'in_progress'}):
+            with self.subTest(entry=entry):
+                self.session['task_graph']['tasks']={'A':{**entry,'failed_fix_rounds':2}}
+                r=resume.inspect(self.repo,self.plan,self.session)
+                self.assertEqual(r['next_action'],'dev_decision_required')
+                self.assertEqual(r['reconciliation_holds'].count('fix_limit_reached'),1)
+                self.assertIn('task A: 2',resume.render(r))
+
     def test_branch_mismatch_holds_recovery(self):
         self.session['branch']='other-branch'
         r=resume.inspect(self.repo,self.plan,self.session)
@@ -218,6 +227,21 @@ class FastResumeTests(unittest.TestCase):
         r=self.inspect()
         self.assertEqual(r['approval_source'],'jira:FIX-7@2026-12-31T08:00:00Z')
         self.assertIn('jira:FIX-7@2026-12-31T08:00:00Z',resume.render(r))
+
+    def test_two_failed_rounds_survive_resume_and_stop(self):
+        self.capture()
+        self.session['failed_fix_rounds']={'back-loses-query':1}
+        self.assertEqual(self.inspect()['reconciliation_holds'],[])
+        self.session['failed_fix_rounds']['back-loses-query']=2
+        for with_checks in (True,False):
+            with self.subTest(with_checks=with_checks):
+                if not with_checks:
+                    del self.session['fast_checks']
+                r=self.inspect()
+                self.assertIn('fix_limit_reached',r['reconciliation_holds'])
+                self.assertEqual(r['next_action'],'dev_decision_required')
+                self.assertEqual(r['failed_fix_rounds'],{'back-loses-query':2})
+                self.assertIn('back-loses-query: 2',resume.render(r))
 
     def test_missing_approval_or_source_holds(self):
         self.session['approval_source']=None
