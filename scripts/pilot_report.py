@@ -54,9 +54,10 @@ def parse_ts(value: Any) -> Optional[datetime]:
     if not isinstance(value, str):
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return None
+    return parsed if parsed.utcoffset() is not None else None
 
 
 def safe_rel(path: Any) -> bool:
@@ -84,10 +85,10 @@ def validate(rec: Any) -> List[str]:
         (rec["workflow_mode"] in MODES, "workflow_mode must be fast, standard or governed"),
         (rec["ref_tier"] in TIERS, "ref_tier must be LIGHT, MEDIUM, HEAVY or FULL"),
         (rec["outcome"] in OUTCOMES, "outcome must be closed or abandoned"),
-        (parse_ts(rec["started_at"]) is not None, "started_at must be an ISO timestamp"),
-        (parse_ts(rec["closed_at"]) is not None, "closed_at must be an ISO timestamp"),
+        (parse_ts(rec["started_at"]) is not None, "started_at must be an ISO timestamp with timezone"),
+        (parse_ts(rec["closed_at"]) is not None, "closed_at must be an ISO timestamp with timezone"),
         (rec["first_patch_at"] is None or parse_ts(rec["first_patch_at"]) is not None,
-         "first_patch_at must be an ISO timestamp or null"),
+         "first_patch_at must be an ISO timestamp with timezone, or null"),
         (is_int_or_none(rec["review_iterations"]), "review_iterations must be a count or null"),
         (is_int_or_none(rec["escaped_defects"]), "escaped_defects must be a count or null"),
         (isinstance(rec["mode_upgrades"], list) and all(isinstance(x, str) for x in rec["mode_upgrades"]),
@@ -211,6 +212,39 @@ def summarize(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+def drop_superseded(rows: List[Tuple[Dict[str, Any], Dict[str, Any]]]
+                    ) -> Tuple[List[Tuple[Dict[str, Any], Dict[str, Any]]], int]:
+    """Keep only the latest line of each session.
+
+    Session counters keep running across a resume, so the latest line already
+    includes the earlier spend, and its outcome is the current one. A restarted
+    session (new started_at) or the paired run in the other cohort is separate
+    spend and stays.
+    """
+    latest: Dict[Tuple[Any, ...], int] = {}
+    for i, (rec, _) in enumerate(rows):
+        key = (rec["cohort"], rec["task_id"], parse_ts(rec["started_at"]))
+        best = latest.get(key)
+        if best is None or parse_ts(rec["closed_at"]) >= parse_ts(rows[best][0]["closed_at"]):
+            latest[key] = i
+    return [rows[i] for i in sorted(latest.values())], len(rows) - len(latest)
+
+
+def summarize_outcomes(rows: List[Tuple[str, Dict[str, Any]]]) -> Dict[str, Any]:
+    """Every finished task counts, so abandoned work is not hidden from cost."""
+    delivered = sum(1 for outcome, _ in rows if outcome == "closed")
+    tokens = [m["tokens"] for _, m in rows if m["tokens"] is not None]
+    known = len(tokens) == len(rows)
+    return {
+        "finished": len(rows),
+        "delivered": delivered,
+        "abandoned": len(rows) - delivered,
+        "delivery_rate": round(delivered / len(rows), 3),
+        "tokens_known": len(tokens),
+        "tokens_per_delivered": round(sum(tokens) / delivered) if known and delivered else None,
+    }
+
+
 def reduction(base: Optional[float], cand: Optional[float]) -> Optional[float]:
     if base is None or cand is None or base == 0:
         return None
@@ -228,13 +262,16 @@ def verdict_reduction(base: Dict[str, Any], cand: Dict[str, Any], key: str, n_ke
             "target": f">= {int(target * 100)}% lower", "verdict": verdict}
 
 
-def compare(mode: str, base: Dict[str, Any], cand: Dict[str, Any]) -> Dict[str, Any]:
+def compare(mode: str, base: Dict[str, Any], cand: Dict[str, Any],
+            base_outcomes: Dict[str, Any], cand_outcomes: Dict[str, Any]) -> Dict[str, Any]:
     minimum = MIN_SAMPLES[mode]
     enough = base["n"] >= minimum and cand["n"] >= minimum
     out = {
         "lead_time": verdict_reduction(base, cand, "median_cycle_h", "n", minimum, LEAD_TIME_REDUCTION),
         "cost": verdict_reduction(base, cand, "median_tokens", "tokens_n", minimum, COST_REDUCTION),
     }
+    out["cost_per_delivered"] = verdict_reduction(
+        base_outcomes, cand_outcomes, "tokens_per_delivered", "delivered", minimum, COST_REDUCTION)
     if mode == "fast":
         kb = cand["median_policy_kb"]
         out["policy_kb"] = {"baseline": base["median_policy_kb"], "candidate": kb,
@@ -279,15 +316,20 @@ def load(paths: Sequence[str], root: str) -> Tuple[List[Tuple[Dict[str, Any], Di
 
 def build_report(paths: Sequence[str], root: str) -> Dict[str, Any]:
     good, bad = load(paths, root)
-    buckets: Dict[str, List[Dict[str, Any]]] = {}
-    for rec, m in good:
-        if rec["outcome"] != "closed":
-            continue
-        buckets.setdefault(f"{rec['cohort'] or 'none'}/{rec['workflow_mode']}", []).append(m)
-    groups = {key: summarize(rows) for key, rows in sorted(buckets.items())}
-    comparison = {mode: compare(mode, groups[f"baseline/{mode}"], groups[f"candidate/{mode}"])
-                  for mode in MODES if f"baseline/{mode}" in groups and f"candidate/{mode}" in groups}
-    return {"valid": len(good), "invalid": bad, "groups": groups, "comparison": comparison,
+    counted, superseded = drop_superseded(good)
+    buckets: Dict[str, List[Tuple[str, Dict[str, Any]]]] = {}
+    for rec, m in counted:
+        buckets.setdefault(f"{rec['cohort'] or 'none'}/{rec['workflow_mode']}", []).append((rec["outcome"], m))
+    outcomes = {key: summarize_outcomes(rows) for key, rows in sorted(buckets.items())}
+    groups = {key: summarize([m for outcome, m in rows if outcome == "closed"])
+              for key, rows in sorted(buckets.items()) if outcomes[key]["delivered"]}
+    none_closed = summarize([])
+    comparison = {mode: compare(mode, groups.get(f"baseline/{mode}", none_closed),
+                                groups.get(f"candidate/{mode}", none_closed),
+                                outcomes[f"baseline/{mode}"], outcomes[f"candidate/{mode}"])
+                  for mode in MODES if f"baseline/{mode}" in outcomes and f"candidate/{mode}" in outcomes}
+    return {"valid": len(good), "invalid": bad, "superseded": superseded,
+            "outcomes": outcomes, "groups": groups, "comparison": comparison,
             "hypotheses": "ADR-0001 decision 7 — pilot hypotheses, not acceptance criteria"}
 
 
@@ -302,23 +344,36 @@ def fmt(value: Any) -> str:
 def to_markdown(report: Dict[str, Any]) -> str:
     lines = ["# Pilot report", "", f"_{report['hypotheses']}_", "",
              f"Valid records: {report['valid']} · invalid: {len(report['invalid'])}", "",
-             "## Groups (closed tasks)", "",
+             "## Outcomes (every finished task)", "",
+             "| cohort/mode | finished | delivered | abandoned | delivery rate | tokens per delivered (known) |",
+             "|---|---|---|---|---|---|"]
+    for key, o in report["outcomes"].items():
+        lines.append(f"| {key} | {o['finished']} | {o['delivered']} | {o['abandoned']} | "
+                     f"{o['delivery_rate']:.0%} | {fmt(o['tokens_per_delivered'])} "
+                     f"({o['tokens_known']}/{o['finished']}) |")
+    lines += ["", "Tasks still open have no line in the log. Compare `finished` with the number of tickets",
+              "taken into the pilot. Tokens per delivered include abandoned tasks and stay unknown if any",
+              "finished task has no token count."]
+    if report["superseded"]:
+        lines += ["", f"Earlier lines replaced by a later line of the same session: {report['superseded']}"]
+    lines += ["", "## Groups (closed tasks only)", "",
              "| cohort/mode | n | cycle h | first patch h | interrupts | policy KB | tokens (n) | escaped defects |",
              "|---|---|---|---|---|---|---|---|"]
     for key, g in report["groups"].items():
         lines.append(f"| {key} | {g['n']} | {fmt(g['median_cycle_h'])} | {fmt(g['median_ttfp_h'])} | "
                      f"{fmt(g['median_interrupts'])} | {fmt(g['median_policy_kb'])} | "
                      f"{fmt(g['median_tokens'])} ({g['tokens_n']}) | {g['escaped_defects']} |")
-    lines += ["", "## Hypotheses (candidate vs baseline, medians)", "",
+    lines += ["", "## Hypotheses (candidate vs baseline)", "",
               "| mode | metric | baseline | candidate | target | verdict |", "|---|---|---|---|---|---|"]
-    names = {"lead_time": "lead time", "cost": "cost (tokens)", "policy_kb": "policy KB read",
+    names = {"lead_time": "lead time", "cost": "cost (median tokens, closed only)",
+             "cost_per_delivered": "cost per delivered task (abandoned included)", "policy_kb": "policy KB read",
              "escaped_defects": "escaped defects / task"}
     for mode, metrics_ in report["comparison"].items():
         for key, row in metrics_.items():
             lines.append(f"| {mode} | {names[key]} | {fmt(row['baseline'])} | {fmt(row['candidate'])} | "
                          f"{row['target']} | {row['verdict']} |")
     if not report["comparison"]:
-        lines.append("| — | no mode has both a baseline and a candidate cohort yet | | | | |")
+        lines.append("| — | no mode has finished tasks in both cohorts yet | | | | |")
     if report["invalid"]:
         lines += ["", "## Invalid records (excluded)", ""]
         lines += [f"- {b['line']}: {'; '.join(b['errors'])}" for b in report["invalid"]]

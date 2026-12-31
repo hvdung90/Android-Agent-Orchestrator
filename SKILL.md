@@ -288,11 +288,11 @@ If team docs is active, remove task locks from `locks.json` and archive the task
 
 ### Telemetry
 
-Every task keeps running counters in `session.json.telemetry` — paths and counts only, never content: each skill-pack file or section opened (`policy_reads`, re-reads included), each stop for a human (`human_interrupts`), mode upgrades, the first product-code edit, stages per model tier. At Stage 7 close, append one line to `.project-orchestration/memory/retro-log.jsonl` (`refs/contracts-and-artifacts.md § retro-log.jsonl`); a failed write is noted and never blocks the close. `scripts/pilot_report.py` turns these lines into the ADR-0001 pilot comparison (`docs/pilot/README.md`).
+Every task keeps running counters in `session.json.telemetry` — paths and counts only, never content: each skill-pack file or section opened (`policy_reads`, re-reads included), each stop for a human (`human_interrupts`), mode upgrades, the first product-code edit, stages per model tier. At Stage 7 close, or when the Dev abandons the task (`refs/stage-contracts.md § Abandoning a task`), append one line to `.project-orchestration/memory/retro-log.jsonl` (`refs/contracts-and-artifacts.md § retro-log.jsonl`); a failed write is noted and never blocks the close. `scripts/pilot_report.py` turns these lines into the ADR-0001 pilot comparison (`docs/pilot/README.md`).
 
 ### Stage 8 — Retro (optional, non-blocking)
 
-Optional, non-blocking, never reopens a complete Stage 7 task. Reflection only: the telemetry record is written at Stage 7 (§ Telemetry).
+Optional, non-blocking, never reopens a complete Stage 7 task. Reflection only: the telemetry record is written at Stage 7 or on abandonment (§ Telemetry).
 
 ---
 
@@ -316,7 +316,7 @@ Claude Code only (ADR-0001). Two capability tiers — never a pinned model ID or
 | 5 Verify | run tests, check evidence gates | `default` | — |
 | 6 QA gate | Karpathy diff, acceptance coverage, Independent Reviewer (new read-only context) | `default` | — |
 | 7 Finalize | ADR status, task summary, archive | `default` | — |
-| 8 Retro | reflection, telemetry append | `default` | — |
+| 8 Retro | reflection | `default` | — |
 
 `fast` never steps up. Read-only sub-agents run on `default` too. Correctness is decided by the evidence gates, never by which model wrote the code.
 
@@ -363,7 +363,7 @@ The parent orchestrator must wait:
 ├── memory/
 │   ├── tooling-cache.json                    ← GLOBAL: Stage -1 cache
 │   ├── graph-stamp.json                      ← GLOBAL: graph staleness (repo-level, one per repo — not per task)
-│   └── retro-log.jsonl                       ← GLOBAL: append-only telemetry, one line per finished task (Stage 7, best-effort)
+│   └── retro-log.jsonl                       ← GLOBAL: append-only telemetry, one line per closed or abandoned task (best-effort)
 ├── reports/
 │   └── preflight.md                          ← GLOBAL: Stage -1 result
 └── tasks/

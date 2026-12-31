@@ -7,7 +7,8 @@ Goal: measure whether the PR8 changes (FAST path, model routing) reduce lead tim
 | Hypothesis (per mode, candidate vs baseline, medians) | Target |
 |---|---|
 | Lead time (`started_at` → `closed_at`) | ≥ 20 % lower |
-| Cost (input + output tokens) | ≥ 15 % lower |
+| Cost (input + output tokens), median of closed tasks | ≥ 15 % lower |
+| Cost per delivered task: all tokens, abandoned tasks included, ÷ closed tasks | ≥ 15 % lower |
 | Policy read by a FAST task | ≤ 15 KB |
 | Escaped defects per task | not higher |
 
@@ -39,7 +40,7 @@ Minimum samples per cohort: **5 FAST, 5 STANDARD, 3 GOVERNED**. Below that the r
 1. Check out the app commit on a fresh branch; install the skill pack at the cohort's skill commit with `python3 scripts/install_skill.py --ref <skill commit>` and confirm with `--check --ref <skill commit>` (exit 0). The installed `commit` in `.aao-install.json` identifies the cohort; also set it as `skill_commit` in each telemetry line.
 2. Start a new Claude Code session; same model for both cohorts.
 3. Work the ticket as usual until Stage 7 closes or the task is abandoned.
-4. **Candidate cohort:** the agent appends its telemetry line to `.project-orchestration/memory/retro-log.jsonl`. Set `"cohort": "candidate"` in that line.
+4. **Candidate cohort:** the agent appends its telemetry line to `.project-orchestration/memory/retro-log.jsonl`. Set `"cohort": "candidate"` in that line. If you give up on a ticket, tell the agent it is abandoned so the line is still written; otherwise its cost disappears from the report.
 5. **Baseline cohort:** the old skill writes no telemetry — write the line by hand (example below):
    - `policy_reads`: every Read of a skill-pack file in the transcript, in order (path relative to the pack; `section` null when the whole file was read).
    - `human_interrupts`: every time the agent stopped and waited for you, with the stage and kind.
@@ -88,6 +89,8 @@ python3 scripts/pilot_report.py --skill-root <path to a git checkout of this ski
 ```
 
 `--skill-root` must be a git checkout so that each line's `policy_reads` is measured at its own `skill_commit`. Invalid lines are listed and excluded — fix them rather than ignoring the list. Add `--json` for machine-readable output.
+
+**Outcomes** counts every finished task; the medians use closed tasks only. If the two cost rows disagree, trust cost per delivered task: a median of closed tasks looks cheap when the hard tickets were abandoned. Open tickets are not in the log, so compare `finished` with the number of tickets taken into the pilot.
 
 ## Stop and decide
 

@@ -98,6 +98,8 @@ Karpathy review of the diff: simplest change that meets the AC, nothing outside 
 
 Write `docs/ai/tasks/{task_id}/task-summary.md`: what changed, AC → evidence, one line each for changelog, impact closure and Kotlin rule closure, follow-ups. Run the Artifact Integrity Check (`refs/contracts-and-artifacts.md § Artifact Integrity Check`). Release team-docs locks with `begin` → edit → `commit-push`. Append one telemetry line to `.project-orchestration/memory/retro-log.jsonl` (`refs/contracts-and-artifacts.md § retro-log.jsonl`; best-effort, never blocks). Set `stage_id: "7_docs_decision_finalization"`, `stage_status: complete`.
 
+If the Dev abandons the task at any step, follow `refs/stage-contracts.md § Abandoning a task` instead.
+
 ## What FAST does not produce
 
 `requirements/<task>.md`, `discovery/<task>.md`, `context-pack.json`, `clarification-brief.md`, `design-doc.md`, `implementation-plan.md`, the full Stage 6 QA report, and `handoff.md` unless the owner changes or Stage 4 is interrupted.
