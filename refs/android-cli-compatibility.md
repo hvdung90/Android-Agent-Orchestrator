@@ -66,6 +66,13 @@ If none apply, do not call the command. Use the fallback below or write an Unava
 
 ## Evidence notes
 
+Optional `scripts/android_verify.py` implements an evidence-backed connected
+test adapter. It probes explicit adb serials, discovers the exact module task
+through the app's Gradle wrapper and captures JUnit plus hashed Android context
+via `evidence.py`. Logcat diagnostics are opt-in. Missing tools, denied server
+access and unavailable devices stay explicit blockers. See
+`docs/android-verification.md` for discovery, invocation and known limits.
+
 - Fallback evidence is valid only when its detection command/output is recorded.
 - If `adb devices` shows no attached device/emulator, use the degraded-evidence rule in `refs/contracts-and-artifacts.md`.
 - A present command that fails is not "unavailable"; it blocks the relevant gate unless explicitly deferred by compliance policy.

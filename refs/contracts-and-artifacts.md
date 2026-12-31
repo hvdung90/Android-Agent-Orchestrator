@@ -569,6 +569,69 @@ Required structure per task (**`governed` mode** — full example with exact cod
 (Module tests / Refactor / Commit / reviews rows unchanged from the governed example above.)
 ```
 
+#### Optional task graph
+
+Opt-in additive contract for `standard` / `governed` plans, schema
+`aao-task-graph/1`. Add exactly one fenced block labelled `aao-task-graph`
+containing a JSON object with `schema` and a nonempty `tasks` array.
+Each task has `id` and `ac` as nonempty strings, an explicit `blocked_by`
+array of task IDs, and a nonempty `checks` array of check identifiers that
+the executable steps in the same plan map to actual tests and commands.
+IDs and array entries are unique. Referenced blockers must exist. Self edges
+and cycles are invalid. `examples/task-graph/implementation-plan.md` shows A/B/C.
+The graph supplements the existing per-AC RED/GREEN task structure.
+
+Validate with `scripts/task_graph.py --plan <plan> --validate` at Stage 3.
+Progress belongs only in the optional `task_graph` object of the existing
+per-task session. Do not add another queue file. Its fields are:
+
+- `plan_digest`: the SHA-256 returned by validation, binding progress to the
+  graph's canonical JSON, including task order and check names.
+- `write_access`: `clear | blocked | unknown`, refreshed by the code owner
+  after checking team locks, shared files/state and partial changes.
+- `tasks`: object keyed by graph ID. Omitted IDs are pending. Each entry has
+  `status: pending | in_progress | complete | blocked`. `complete` requires
+  nonempty `evidence_refs`; `blocked` requires a `reason`. Optional
+  `failed_fix_rounds` is a nonnegative integer for the same symptom.
+- Optional `retry_limit`: a positive integer with no default. Setting `2`
+  opts into the two-round experiment. Only actual failed code-fix/retest rounds
+  count. Infrastructure failures are recorded separately.
+- Optional `budget_exhausted`: boolean, maintained from the agreed budget.
+
+Use `scripts/task_graph.py --plan <plan> --session <session>` only after the
+existing resume integrity and approval checks. Without `--repo`, it reads
+declared state without verifying evidence. Both modes are advisory-only and
+never acquire locks or grant approval.
+It suggests at most one task, requires declared write access to be clear, and
+holds when the graph digest changes. Reconcile scope, approval and progress
+before recording a new digest. Reopening a predecessor marks its completed
+descendants as requiring review. The code owner reconciles them and reruns
+affected checks before resuming work.
+
+Opt-in local evidence review adds `verification` to a graph task, keyed by
+existing check IDs. Each binding requires `module`, `variant`, nonempty exact
+`expected` testcase IDs and nonempty `inputs` paths. Add `check_records` to the
+matching task progress entry, keyed by check ID with repo-relative record paths.
+These fields remain optional for legacy plans. Validate shapes in the graph
+validator and reconcile approval/digest after changing expectations.
+
+With `--repo`, the task advisor uses `scripts/delivery.py` to verify records
+against independent bindings. A declared completion with any failed, stale,
+missing or unbound check causes a review hold and invalidates descendant
+dependency satisfaction. Passing records never auto-promote a pending task.
+`verified_completed_tasks` lists only effective completions with passing local
+checks. Overall `evidence_verified` remains false. A scoped JUnit pass does not
+replace manual evidence, approved exemptions, review or Gate F/G.
+`scripts/delivery.py` also generates a PR/QC draft on stdout without publishing
+or changing session state. See `docs/delivery-review.md` for the contract.
+
+**Backward compatibility:** plans with no graph keep their sequential checklist.
+Missing `blocked_by` in an explicit graph is invalid; it never means an
+independent task. Legacy sessions remain readable and are not auto-migrated.
+`fast` keeps one TDD task and no graph or extra artifacts. PR reporting can use
+`templates/pr-qc-handoff.md`; its four result labels do not amend Gate F/G.
+See `docs/task-graph-advisor.md` for usage and limits.
+
 **Failure modes — any of these means the plan must be rewritten before Stage 4 starts:**
 - `governed` mode: a task says "implement X" without showing the exact code.
 - `fast` / `standard` mode: a task omits the exact file path, exact test method name, exact command, or exact expected output/behavior — a bare restatement of the acceptance criterion with no method name or command is still a placeholder and still triggers rewrite, even though the code body itself is optional.
@@ -728,15 +791,16 @@ Required Drift Check section — split into two parts with different applicabili
 ### Artifact Integrity Check (always MANDATORY, every task)
 
 - [ ] .project-orchestration/status.json exists and task entry is current
-- [ ] docs/ai/tasks/{task_id}/handoff.md exists and status matches session.json stage_status
-- [ ] docs/ai/tasks/{task_id}/planning/implementation-plan.md has no placeholder (TBD/TODO/similar to Task N)
+- [ ] docs/ai/tasks/{task_id}/handoff.md exists and status matches session.json stage_status (fast: only if the owner changed or Stage 4 was interrupted)
+- [ ] docs/ai/tasks/{task_id}/planning/implementation-plan.md has no placeholder (TBD/TODO/similar to Task N) (fast: not applicable, no plan file)
+- [ ] standard / governed: session.json plan_approval is set for the current plan (fast: not applicable)
 - [ ] RED evidence exists for each completed Stage 4 task (unless TDD exemption recorded)
 - [ ] docs/ai/decisions/README.md exists and has exactly one row per ADR file present in docs/ai/decisions/ (no orphaned file, no orphaned row)
 - [ ] no Accepted ADR's Decision/Consequences text was hand-edited outside a supersede (status/superseded_by/index-row change only)
 - [ ] if docs/ai/architecture/ exists: docs/ai/architecture/README.md lists every domain file present, and no domain file is missing a Change Log entry for this task's changes when the § 4e trigger was met
 - [ ] every completed Stage 4 task with a non-empty `kotlin_convention_scope` has a recorded `kotlin_convention_check` tier — no silent omission
-- [ ] every Kotlin product-code change has Kotlin / Android Rule Closure with static-analysis evidence or an Unavailable-tool record (see § Unavailable-tool record)
-- [ ] every required regression/security/performance row from context-pack appears in Impact Closure with evidence, blocker, or deferred follow-up
+- [ ] every Kotlin product-code change has Kotlin / Android Rule Closure with static-analysis evidence or an Unavailable-tool record (see § Unavailable-tool record) (fast: one line in task-summary.md)
+- [ ] every required regression/security/performance row from context-pack appears in Impact Closure with evidence, blocker, or deferred follow-up (fast: rows from session.json["context"], one line in task-summary.md)
 - [ ] docs/ai/tasks/{task_id}/task-summary.md exists and includes impact summary, evidence summary, and follow-up watchlist
 
 ### Skill Drift Check (MANDATORY only when this task modified the orchestrator skill's own files — `SKILL.md`, `refs/**`, `templates/**`, `docs/FLOW.md`, or `CHANGELOG.md`; otherwise AUTO-SKIP — write the skip to `skip-log.json`)
@@ -756,7 +820,15 @@ A normal Android product-repo task never touches this skill's own files, so Skil
 
 ### 6) `docs/ai/tasks/{task_id}/handoff.md`
 
-Purpose: one-page snapshot for developer handoff. Auto-generated when `code_owner` is set (Stage 3) and regenerated whenever `assignee`, `branch`, `pr_url`, or `stage_reached` changes. Any developer can read this file alone to understand current task state without opening `session.json` or artifact folders.
+Optional `scripts/resume.py` generates a draft on stdout for a selected
+interrupted session. It reuses graph verification bindings and `check_records`,
+with explicit `--candidate TASK CHECK RECORD` pointers for missing entries in
+the in-memory preview. Existing pointers are never replaced by candidates.
+The report includes partial stage/artifact checks and current Git context.
+Review it before updating this handoff. It never modifies the handoff, session,
+approval, lock or stage, and does not establish full stage integrity.
+
+Purpose: one-page snapshot for developer handoff. Auto-generated when `code_owner` is set (Stage 3) and regenerated whenever `assignee`, `branch`, `pr_url`, or `stage_reached` changes. In `fast` it is written only when the code owner changes or Stage 4 is interrupted, then kept current. Any developer can read this file alone to understand current task state without opening `session.json` or artifact folders.
 
 Required front matter:
 
@@ -957,11 +1029,11 @@ Required when design-doc trigger is met (`workflow_mode = governed` OR `graph_im
 - `docs/ai/tasks/{task_id}/design/design-doc.md` exists and contains the required sections from § 3,
 
 Required when design-doc trigger is not met:
-- `implementation-plan.md` exists with ≤ 5 tasks, no placeholders,
 - AUTO-SKIP for design doc written to `skip-log.json` with the trigger reason,
 
-Required (all modes):
-- `implementation-plan.md` exists with exact files, test commands, RED/GREEN/commit steps (no placeholders),
+Required (all modes, unless a line says otherwise):
+- `implementation-plan.md` exists with exact files, test commands, RED/GREEN/commit steps, no placeholders, within § Artifact budget (`fast`: no plan file — one TDD task, id = `task_id`),
+- `plan_approval` recorded in `standard` / `governed` (`SKILL.md § Plan approval`; not applicable in `fast`),
 - Android memo exists if Android-specific,
 - approved or deferred ADR-lite linked if one was required,
 - single code owner selected,
@@ -1024,6 +1096,41 @@ When `change_type` is `multi`, apply the union of required items for each applic
 | `logic_change` | unit_test_pass, coverage_report (≥ 80% on changed files) | integration_test_pass, scenario_trace_log |
 | `test_change` | test_pass (no product code changed) | coverage_delta_report |
 | `config_change` | build_success_release_variant, manifest_diff | lint_report, proguard_mapping_diff |
+
+### Optional local JUnit evidence
+
+`scripts/evidence.py` provides opt-in capture and read-only verification of a
+discovered command with exact JUnit testcase expectations. Use the existing
+task evidence directory for its `aao-junit-evidence/1` record and local log.
+The record holds before/after source hashes, HEAD, report fingerprints, process
+exit and log hash. The helper recalculates results from artifacts at verification.
+
+The schema and parser live in the script. See `docs/evidence-runner.md` for
+input scope, repeatable reports, command arguments, exit codes and limitations.
+Source directories include untracked files. A stale scope, skipped/missing
+expected test or exit 0 without refreshed reports never produces PASS.
+Module/variant are declared context labels, not authenticated build metadata.
+
+The helper's PASS/FAIL/NOT_RUN/BLOCKED is a result for one scoped local JUnit
+check. It does not replace the Evidence Gate Matrix, RED/GREEN exemptions,
+Unavailable-tool records, manual UI evidence, independent review or Gate F/G.
+Attach the verified result to `execution.md` and the PR/QC draft, keeping any
+remaining checks and evidence degradation visible. No session or gate state
+is updated automatically. Legacy records and workflows remain unchanged.
+
+**FAST bindings.** `fast` has no plan file, so the optional `fast_checks` field
+of `session.json` holds them, keyed by check ID. Each entry has `module`,
+`variant`, exact `expected` testcase IDs, `inputs`, and `record` (repo-relative
+path, null until captured). Write the expectations before the first product-code
+edit; only `record` changes afterwards. `scripts/resume.py` reads them when
+`--plan` is omitted. Example and limits: `docs/resume-review.md`.
+
+`scripts/android_verify.py` can supply a connected Android check through this
+runner. The optional `attachment_hashes` record field maps repo-relative context
+artifact paths to SHA-256 values. Missing/changed required attachments prevent
+PASS on verification. The adapter's `.android.json` captures serial request,
+discovered task and postflight status. Diagnostics are supplemental and do not
+replace JUnit or manual evidence. See `docs/android-verification.md`.
 
 ### Kotlin static-analysis overlay
 
@@ -1249,7 +1356,7 @@ In-progress task state — allows resume after an interruption.
   "pr_url": "https://github.com/org/repo/pull/123 | null",
   "requirements_approved": false,
   "independent_review": null,   // standard/governed: { "status": "done | pending_pr_review", "reviewer": "subagent | pr_reviewer", "verdict": "NO_BLOCKING_FINDINGS | CHANGES_REQUIRED | INCOMPLETE", "head_revision": "<sha>" }; fast: { "status": "not_required" }
-  "plan_approval": null,   // governed only: { "approver": "<Tech Lead / delegated senior>", "approved_at": "<ISO>", "ref": "<Jira comment or PR link>" } — SKILL.md § Governed plan approval
+  "plan_approval": null,   // standard / governed: { "approver": "<standard: the Dev; governed: Tech Lead / delegated senior>", "approved_at": "<ISO>", "ref": "<Jira comment or PR link>" }; fast: null — SKILL.md § Plan approval
   "approval_source": "human | jira:<KEY>@<updated-timestamp> | scope_confirmation | null",   // fast may use jira/scope_confirmation (SKILL.md § FAST approval); standard/governed: human
   "adr_required": false,
   "adr_status": "proposed | accepted | deferred | superseded | not_required | null",
@@ -1266,6 +1373,7 @@ In-progress task state — allows resume after an interruption.
   "follow_up_watchlist": [],
   "blocker": "null | <human-readable reason>",
   "partial_outputs": [],
+  "fast_checks": null,  // fast mode only, optional: planned local JUnit checks so resume.py can review the task without a plan file — § Optional local JUnit evidence
   "context": null,  // fast mode only: holds sparse context-pack content (same fields as context-pack.json, sparse rules apply); null otherwise. Legacy sessions with workflow_mode "micro" are read as "fast".
   "telemetry": {    // running counters for § retro-log.jsonl; paths and counts only, never content
     "policy_reads": [],       // {path, section|null} each time a skill-pack file or section is opened

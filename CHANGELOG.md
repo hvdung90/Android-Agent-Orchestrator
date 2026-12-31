@@ -1,5 +1,53 @@
 # Changelog
 
+## Unreleased
+
+- **FAST rules no longer contradict each other.** The absolute rules, Gate E,
+  the Artifact Integrity Check, the resume integrity check and the Stage 3/7
+  contracts now exempt `fast` from the plan, handoff and separate closure
+  sections that `SKILL.md` and `workflows/fast.md` already drop. The Stage 4
+  interrupt handoff still applies in every mode.
+- **`scripts/resume.py` reviews `fast` sessions.** `--plan` may be omitted for
+  `fast`; expectations come from the optional `session.json.fast_checks`. The
+  report shows the recorded approval source. Sessions without the field report
+  `fast_checks_not_recorded` and keep manual recovery.
+- **`standard` records the Dev's plan approval.** `plan_approval` is now required
+  before Stage 4 in `standard` (the Dev, once) as well as `governed` (Tech Lead),
+  with a Jira comment or PR link, as team workflow v0.4 requires for tier M.
+  `scripts/task_graph.py` holds a `standard` graph without it.
+- Gate E no longer caps plans at 5 tasks, a leftover of the old FAST plan; the
+  Artifact budget (`standard` ≤ 15) is the only limit.
+- `scripts/lint-contracts.py` check `mode-consistency` keeps these in step.
+
+- Optional `scripts/android_verify.py` probes explicitly selected adb devices,
+  discovers and executes connected instrumented-test tasks through the local
+  evidence runner, and captures hashed Android context. Logcat diagnostics
+  are opt-in. Fake adb/Gradle regression tests validate orchestration, while
+  real emulator testing remains blocked by the current host's adb access.
+
+- Read-only `scripts/resume.py` reviews explicitly selected interrupted sessions,
+  current Git context, planned local evidence and supplied stage artifacts.
+  Candidate record pointers support interruption after a check completed but
+  before progress was saved. Recovery/handoff drafts leave canonical state
+  unchanged and never claim full stage integrity.
+
+- Optional plan `verification` bindings and session `check_records` connect
+  scoped local JUnit verification to task advice with `--repo`. Declared
+  completions with invalid evidence require review and cannot unlock descendants.
+- Read-only `scripts/delivery.py` creates a local PR/QC draft with reverified
+  results, source revision, planned scope and artifact paths. Standalone
+  `evidence.py verify --input` can enforce a planned input scope.
+
+- Optional `aao-task-graph/1` metadata in standard/governed implementation plans,
+  with session progress bound to the graph digest. Existing plans remain sequential.
+- Read-only `scripts/task_graph.py` advisor, example graph, PR/QC handoff draft,
+  validation tests and `docs/task-graph-advisor.md` usage guide.
+- Opt-in `scripts/evidence.py run/verify` for local JUnit checks, scoped source
+  freshness (including uncommitted and new files), exact test matching, report
+  reuse detection and local attempt records. A synthetic CLI example and
+  regression tests cover the evidence workflow. Gate and session state remain
+  under the existing workflow. Android emulator and trusted CI import are pending.
+
 ## v6.3.0
 
 Aligns AAO with the team Confluence workflow "[Mobile] AI Delivery Workflow" v0.4, where AAO is one Android toolkit (ADR-0002). The separate AAO pilot is dropped; AAO is measured inside the team pilot.

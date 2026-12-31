@@ -9,7 +9,7 @@ Each stage defines a typed contract: what it requires as input, what it must pro
 **Integrity reconciliation (mandatory before any resume offer — do not skip even when `stage_status = complete`):** `session.json` records what the agent *believes* happened; it is not proof the artifacts actually exist — a crash between writing `session.json` and writing the stage's output file, a manual deletion, or a failed git operation can all leave them out of sync. Trusting `stage_reached` blindly risks starting Stage 4 with no `handoff.md`, or closing Stage 6 against evidence that was never collected.
 
 1. Take the declared `stage_id` and its position in § Stage order — `1.5_clarification` and `2.5_decision_gate` are steps of their own. A session without `stage_id` is a legacy session: derive it first (§ Legacy sessions).
-2. Walk backward in § Stage order from that stage to `-1_tooling_preflight`, and for each stage in that range check its **MANDATORY** entries from this file's `output_produces` (skip AUTO-SKIP/CONFIRM-SKIP items already recorded in `skip-log.json` for that stage — those are legitimately absent; if `skip-log.json` does not exist, treat it as empty — lazy-create means a task with zero skips never writes the file).
+2. Walk backward in § Stage order from that stage to `-1_tooling_preflight`, and for each stage in that range check its **MANDATORY** entries from this file's `output_produces` (for a `fast` session, first drop the outputs `fast` does not produce — `workflows/fast.md § What FAST does not produce`; they need no skip-log entry. Then skip AUTO-SKIP/CONFIRM-SKIP items already recorded in `skip-log.json` for that stage — those are legitimately absent; if `skip-log.json` does not exist, treat it as empty — lazy-create means a task with zero skips never writes the file).
 3. Find the **highest stage N (by § Stage order) where every MANDATORY output for every stage from `-1_tooling_preflight` through `N` exists on disk.**
 4. If `N` is the declared stage → integrity confirmed, proceed to offer resume normally.
 5. If `N` is earlier than the declared stage → do **not** trust the declared stage. Tell the human what was found missing and offer resume from Stage `N`'s `resume_entry_point` instead. Steps 1–5 are **read-only**: only after the human chooses to resume *this* task, write the integrity-mismatch note to `skip-log.json` (`tier: VIOLATION`, `reason: "artifact missing for declared stage <stage_id>: <path>"`) and roll `session.json` `stage_id`/`stage_reached` back to `N`. Tasks the human does not pick are left untouched.
@@ -20,6 +20,16 @@ Each stage defines a typed contract: what it requires as input, what it must pro
 **Stage -1 exception (no task yet):** Stage -1 runs before `task_id` exists, so its state — complete or interrupted, plus every Stage -1 finding later stages need (`ready_for_stage_0`, blockers, `team_docs.conflict_check`, `team_docs.legacy_lock_index`) — is written to `.project-orchestration/reports/preflight.md § Stage -1 state`. Stage 0 copies those fields into the `session.json` it creates (`preflight` block).
 
 **Resume scans are read-only:** looking for interrupted tasks never modifies their `session.json`. If the human resumes a task, Stage -1 results for this run stay in `preflight.md`; the resumed session only gains a `preflight` block (`ran_at`, `ready_for_stage_0`, `report: .project-orchestration/reports/preflight.md`). Its `stage_reached`, `stage_status`, `blocker`, and approvals are left exactly as they were until the resumed stage itself writes them.
+
+**Optional interrupted-task review:** after a session is explicitly selected,
+`scripts/resume.py` can produce a read-only handoff review using the graph,
+planned local evidence and current Git context (`fast`: the session's optional
+`fast_checks`, no plan). It compares stage ID/number
+with the table below and checks only artifact paths explicitly supplied.
+Its `full_stage_integrity_verified` is always false. The mandatory integrity
+reconciliation above remains required. Candidate record pointers supplied
+for a missing session pointer are preview-only. No stage rollback, legacy
+migration, ownership change or completion is performed. See `docs/resume-review.md`.
 
 ### Stage order
 
@@ -368,6 +378,11 @@ resume_entry_point: "ADR decision already exists; re-present Proposed ADR and aw
 
 ## Stage 3 — Design Split
 
+For an opt-in `aao-task-graph/1` plan, validate with `scripts/task_graph.py
+--plan <plan> --validate`. Follow **Optional task graph** in
+`refs/contracts-and-artifacts.md` for dependency and session fields. Legacy
+checklists and `fast` are unchanged.
+
 ```yaml
 stage: "3_design"
 
@@ -387,7 +402,8 @@ output_produces:
   - docs/ai/tasks/{task_id}/planning/implementation-plan.md (executable TDD plan; MANDATORY in standard / governed — no placeholders; includes regression/security/performance checks. AUTO-SKIP in fast: the whole change is one TDD task with id = task_id)
   - kotlin_android_versions and kotlin_android_rule_checklist written to context-pack / implementation-plan when Kotlin product code is touched
   - docs/ai/tasks/{task_id}/android-memo/<task>.md (Android skills memo, if Android-specific — auto-skip written to skip-log if omitted)
-  - docs/ai/tasks/{task_id}/handoff.md (generated when code_owner is confirmed; MANDATORY)
+  - docs/ai/tasks/{task_id}/handoff.md (generated when code_owner is confirmed; MANDATORY in standard / governed. AUTO-SKIP in fast unless the code owner changes)
+  - .project-orchestration/tasks/{task_id}/session.json: plan_approval recorded in standard / governed before Stage 4 (SKILL.md § Plan approval); fast: not applicable
   - .project-orchestration/tasks/{task_id}/session.json: code_owner, assignee, branch, commit_policy set (default no_commit — the Dev commits; per_task / single_commit only on the Dev's explicit request — refs/contracts-and-artifacts.md § Commit policy)
   - .project-orchestration/status.json: entry updated (stage_reached: 3, assignee, branch)
   - if TEAM_DOCS_PATH active and coordination mode: <TEAM_DOCS_PATH>/active-tasks/<repo>/locks.json reconciled to final file list, status: locked  [C]
@@ -416,6 +432,11 @@ resume_entry_point: "resume writing required design-doc if trigger met; if code_
 
 ## Stage 4 — Implementation Lock
 
+For an opted-in graph, reconcile real artifacts, current code, approval and
+write access before reading advice from `scripts/task_graph.py`. A suggestion
+is advisory-only. Keep one code owner and the existing Gate E.5 test-first
+requirements. Plan changes require reconciliation before reusing progress.
+
 ```yaml
 stage: "4_implementation"
 
@@ -424,7 +445,7 @@ input_requires:
   - docs/ai/tasks/{task_id}/planning/<task>.md (if not auto-skipped by mode)
   - docs/ai/tasks/{task_id}/planning/implementation-plan.md (exists, no placeholders; fast: none — one TDD task, id = task_id, § Fast-mode inputs)
   - session.json: code_owner set, requirements_approved: true
-  - session.json: plan_approval set when workflow_mode = governed (Tech Lead / delegated senior; SKILL.md § Governed plan approval)
+  - session.json: plan_approval set when workflow_mode is standard (approved once by the Dev) or governed (Tech Lead / delegated senior); fast: not applicable (SKILL.md § Plan approval)
   - session.json: adr_status is accepted | deferred | not_required
   - context-pack.json: module_impact_chain (for build scope awareness)
 
@@ -463,12 +484,27 @@ state_on_interrupt:
   # files modified so far, last completed task, and next action before stopping.
   # MANDATORY on interrupt: update .project-orchestration/status.json entry with blocker.
 
-resume_entry_point: "read implementation-plan.md for task list; read handoff.md for last completed task; continue from next incomplete task; Gate E.5 still applies to remaining tasks"
+resume_entry_point: "read implementation-plan.md for task list (fast: one TDD task, id = task_id); read handoff.md for last completed task; continue from next incomplete task; Gate E.5 still applies to remaining tasks"
 ```
 
 ---
 
 ## Stage 5 — Verify
+
+When local JUnit capture is opted in, use the discovered command with
+`scripts/evidence.py run` and recheck with `verify` before citing the record.
+Follow **Optional local JUnit evidence** in `refs/contracts-and-artifacts.md`.
+The per-check result never changes the existing Gate F requirements.
+
+Optional `scripts/delivery.py` compares records with plan bindings before
+generating a local PR/QC draft. Missing or stale evidence remains visible.
+Task advice with `--repo` can hold declared completions for recheck without
+editing the session. Existing manual evidence and review obligations still apply.
+
+Optional `scripts/android_verify.py` can execute a discovered connected-test
+task on an explicitly selected device through the local evidence runner.
+Preflight/server failures remain blockers, never proof that no device exists.
+The adapter does not change gates or session state.
 
 ```yaml
 stage: "5_verify"
@@ -579,6 +615,7 @@ guard_conditions:
     Change Log section always appended; otherwise AUTO-SKIP
   - Task Changelog must summarize behavior changes, not just file diffs
   - Artifact Integrity Check must pass or list blockers
+  - fast: the changelog, impact and Kotlin rule closures below are one line each in task-summary.md, not execution.md sections
   - Skill Drift Check must pass or list blockers only when this task modified the orchestrator skill's own files; otherwise AUTO-SKIP must be recorded
 
 output_produces:
@@ -592,7 +629,7 @@ output_produces:
   - .project-orchestration/tasks/{task_id}/reports/execution.md updated with Drift Check: Artifact Integrity Check (always) + Skill Drift Check (only if this task modified the orchestrator skill's own files, else AUTO-SKIP)
   - docs/ai/tasks/{task_id}/task-summary.md written with compact continuity summary
   - .project-orchestration/tasks/{task_id}/session.json: stage_status: complete
-  - docs/ai/tasks/{task_id}/handoff.md: status set to complete; final summary written
+  - docs/ai/tasks/{task_id}/handoff.md: status set to complete; final summary written (fast: only if the file exists)
   - .project-orchestration/status.json: entry updated (stage_reached: 7, stage_status: complete, pr_url if known)
   - .project-orchestration/memory/retro-log.jsonl: one telemetry line from session.json.telemetry (best-effort; refs/contracts-and-artifacts.md § retro-log.jsonl)
   - if TEAM_DOCS_PATH active and coordination mode: current task's locks removed from <TEAM_DOCS_PATH>/active-tasks/<repo>/locks.json and team task archived  [C]
