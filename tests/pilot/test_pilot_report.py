@@ -165,6 +165,81 @@ class ReportTests(SkillRoot):
         self.assertEqual(report["groups"]["candidate/fast"]["tokens_n"], 4)
         self.assertEqual(report["comparison"]["fast"]["cost"]["verdict"], "insufficient data")
 
+    def abandon(self, rows):
+        return [{**r, "task_id": r["task_id"] + "-x", "outcome": "abandoned"} for r in rows]
+
+    def test_abandoned_tasks_count_toward_cost_and_delivery_rate(self):
+        good = self.cohort("candidate", "fast", 5, 60, 8000)
+        log = self.write_log(self.cohort("baseline", "fast", 5, 100, 10000) + good + self.abandon(good))
+        report = pilot_report.build_report([log], self.root)
+        self.assertEqual(report["outcomes"]["candidate/fast"], {
+            "finished": 10, "delivered": 5, "abandoned": 5, "delivery_rate": 0.5,
+            "tokens_known": 10, "tokens_per_delivered": 16000})
+        self.assertEqual(report["groups"]["candidate/fast"]["n"], 5)          # medians: closed only
+        fast = report["comparison"]["fast"]
+        self.assertEqual(fast["cost"]["verdict"], "met")                      # looks 20% cheaper...
+        self.assertEqual(fast["cost_per_delivered"]["verdict"], "not met")    # ...but costs 60% more
+        self.assertEqual(fast["cost_per_delivered"]["reduction"], -0.6)
+
+    def test_unknown_tokens_of_an_abandoned_task_make_cost_unknown(self):
+        good = self.cohort("candidate", "fast", 5, 60, 8000)
+        lost = self.abandon(good[:1])
+        lost[0]["tokens"] = {"input": None, "output": None, "cached": None, "source": "unavailable"}
+        report = pilot_report.build_report(
+            [self.write_log(self.cohort("baseline", "fast", 5, 100, 10000) + good + lost)], self.root)
+        self.assertIsNone(report["outcomes"]["candidate/fast"]["tokens_per_delivered"])
+        self.assertEqual(report["comparison"]["fast"]["cost_per_delivered"]["verdict"], "insufficient data")
+
+    def test_group_with_only_abandoned_tasks_is_visible(self):
+        log = self.write_log(self.abandon(self.cohort("candidate", "standard", 2, 60, 8000)))
+        report = pilot_report.build_report([log], self.root)
+        row = report["outcomes"]["candidate/standard"]
+        self.assertEqual((row["delivered"], row["delivery_rate"], row["tokens_per_delivered"]), (0, 0.0, None))
+        self.assertIn("| candidate/standard | 2 | 0 | 2 | 0% | \u2014 (2/2) |", pilot_report.to_markdown(report))
+
+    def test_task_resumed_after_abandonment_is_counted_once(self):
+        first = record(outcome="abandoned", closed_at="2026-11-18T10:00:00Z")
+        done = record(closed_at="2026-11-18T12:00:00Z")
+        for rows in ([first, done], [done, first]):
+            report = pilot_report.build_report([self.write_log(rows)], self.root)
+            self.assertEqual(report["outcomes"]["candidate/fast"]["finished"], 1)
+            self.assertEqual(report["superseded"], 1)
+        restarted = record(started_at="2026-11-18T11:00:00Z", closed_at="2026-11-18T12:00:00Z")
+        other = record(cohort="baseline", closed_at="2026-11-18T12:00:00Z")
+        for later in (restarted, other):        # a new session or the paired run: separate spend
+            report = pilot_report.build_report([self.write_log([first, later])], self.root)
+            self.assertEqual(report["superseded"], 0)
+
+    def test_session_abandoned_twice_keeps_only_its_latest_totals(self):
+        def line(hour, tokens):
+            return record(outcome="abandoned", closed_at=f"2026-11-18T{hour}:00:00Z",
+                          tokens={"input": tokens, "output": 0, "cached": 0, "source": "manual"})
+        for rows in ([line(10, 100), line(12, 300)], [line(12, 300), line(10, 100)]):
+            good, _ = pilot_report.load([self.write_log(rows)], self.root)
+            kept, dropped = pilot_report.drop_superseded(good)
+            self.assertEqual(([m["tokens"] for _, m in kept], dropped), ([300], 1))
+
+    def test_latest_line_of_a_session_wins_even_after_a_close(self):
+        closed = record(closed_at="2026-11-18T10:00:00Z")
+        dropped = record(outcome="abandoned", started_at="2026-11-18T09:00:00+00:00",   # same instant, other form
+                         closed_at="2026-11-18T12:00:00Z")
+        report = pilot_report.build_report([self.write_log([dropped, closed])], self.root)
+        row = report["outcomes"]["candidate/fast"]
+        self.assertEqual((row["delivered"], row["abandoned"], report["superseded"]), (0, 1, 1))
+
+    def test_mode_with_no_delivered_candidate_stays_in_the_comparison(self):
+        log = self.write_log(self.cohort("baseline", "fast", 5, 100, 10000)
+                             + self.abandon(self.cohort("candidate", "fast", 5, 60, 8000)))
+        report = pilot_report.build_report([log], self.root)
+        self.assertEqual({row["verdict"] for row in report["comparison"]["fast"].values()}, {"insufficient data"})
+        self.assertIn("| fast | lead time |", pilot_report.to_markdown(report))
+
+    def test_timestamp_without_timezone_is_invalid_not_a_crash(self):
+        rows = [record(closed_at="2026-11-18T10:00:00"), record()]
+        report = pilot_report.build_report([self.write_log(rows)], self.root)
+        self.assertEqual((report["valid"], len(report["invalid"])), (1, 1))
+        self.assertIn("timezone", report["invalid"][0]["errors"][0])
+
     def test_invalid_lines_listed_and_excluded(self):
         log = self.write_log([record(), "{not json", record(task_id="T-2", oops=1)])
         report = pilot_report.build_report([log], self.root)
@@ -184,6 +259,17 @@ class ReportTests(SkillRoot):
 
 
 class ContractConsistencyTests(unittest.TestCase):
+    def test_contract_says_when_to_record_an_abandoned_task(self):
+        with open(os.path.join(REPO, "refs", "contracts-and-artifacts.md"), encoding="utf-8") as f:
+            text = f.read()
+        start = text.index("### `retro-log.jsonl` (telemetry)")
+        self.assertIn("**Abandoned tasks.**", text[start:text.index("\n### ", start + 5)])
+        for path in ("SKILL.md", "workflows/fast.md", "refs/contracts-and-artifacts.md"):
+            with self.subTest(path=path), open(os.path.join(REPO, path), encoding="utf-8") as f:
+                self.assertIn("§ Abandoning a task", f.read())
+        with open(os.path.join(REPO, "refs", "stage-contracts.md"), encoding="utf-8") as f:
+            self.assertIn("\n## Abandoning a task\n", f.read())
+
     def test_contract_schema_lists_every_field(self):
         with open(os.path.join(REPO, "refs", "contracts-and-artifacts.md"), encoding="utf-8") as f:
             text = f.read()

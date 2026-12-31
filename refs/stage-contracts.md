@@ -671,6 +671,29 @@ resume_entry_point: "finish execution.md Task Changelog / Impact Closure / Artif
 
 ---
 
+## Abandoning a task
+
+Only the Dev abandons a task: the AI work is dropped, restarted from scratch, or
+finished by hand. Never infer it from inactivity, a pause, a handoff or a blocker.
+At any stage, once the Dev says so:
+
+1. Set `stage_status: blocked` and `blocker: "abandoned: <reason>"` in
+   `session.json`, and update the task's `status.json` entry to match.
+2. Append one telemetry line with `outcome: "abandoned"`
+   (`refs/contracts-and-artifacts.md § retro-log.jsonl`; best-effort).
+3. `[coordination mode only]` Remove the task's locks and archive its task file as
+   at Stage 7 (`refs/team-docs.md`). If the Dev is finishing it by hand, keep both
+   and tell the Dev they now release them.
+4. Leave product code as it is. List the uncommitted changes for the Dev to keep or
+   discard.
+
+Resume detection skips an abandoned task because it is not `in_progress`. If the Dev
+asks for it by task ID, run the integrity reconciliation, take the locks again
+(conflict check included), clear `blocker` and set `stage_status: in_progress`. Keep
+`started_at` and the telemetry counters.
+
+---
+
 ## Session state transitions (summary)
 
 ```

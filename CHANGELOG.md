@@ -18,6 +18,12 @@
   now use this default, and `retry_limit` can only tighten it.
 - **`scripts/delivery.py` drafts `fast` handoffs** without `--plan`, from
   `fast_checks` (new optional `ac` label), and lists the holds before handoff.
+- **Abandoned tickets count in the pilot report.** Giving up on a task now has
+  its own steps (`refs/stage-contracts.md § Abandoning a task`): a telemetry line,
+  and released team-docs locks. `scripts/pilot_report.py` adds delivery rate and cost per
+  delivered task, abandoned work included, as ADR-0001 states the hypothesis.
+  The schema is unchanged. A timestamp without a timezone is now listed as an
+  invalid line instead of crashing the report.
 - **`standard` records the Dev's plan approval.** `plan_approval` is now required
   before Stage 4 in `standard` (the Dev, once) as well as `governed` (Tech Lead),
   with a Jira comment or PR link, as team workflow v0.4 requires for tier M.

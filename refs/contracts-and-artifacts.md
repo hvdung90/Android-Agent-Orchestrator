@@ -1436,7 +1436,7 @@ See `refs/compliance-policy.md` for full tier definitions and confirmation proto
 
 ### `retro-log.jsonl` (telemetry)
 
-**Path:** `.project-orchestration/memory/retro-log.jsonl` — append-only, one JSON line per finished task. Written at Stage 7 close from `session.json.telemetry` (best-effort: a failed write is noted, never blocks the close). Stage 8 may add a reflection but does not own this record. Read by `scripts/pilot_report.py`, which rejects any line with fields not listed here.
+**Path:** `.project-orchestration/memory/retro-log.jsonl` — append-only, one JSON line per finished task. Written at Stage 7 close, or when the Dev abandons the task, from `session.json.telemetry` (best-effort: a failed write is noted, never blocks the close). Stage 8 may add a reflection but does not own this record. Read by `scripts/pilot_report.py`, which rejects any line with fields not listed here.
 
 ```json
 {
@@ -1454,7 +1454,7 @@ See `refs/compliance-policy.md` for full tier definitions and confirmation proto
   "human_interrupts": [{ "stage_id": "2_requirements", "kind": "approval | scope_confirmation | exemption_confirm | escalation | clarification | blocker | other" }],
   "started_at": "2026-11-18T09:00:00Z",      // Stage 0 session creation
   "first_patch_at": "2026-11-18T09:40:00Z",  // first product-code edit, null if none
-  "closed_at": "2026-11-18T10:30:00Z",       // Stage 7 close
+  "closed_at": "2026-11-18T10:30:00Z",       // Stage 7 close, or when the Dev abandoned the task
   "tokens": { "input": 120000, "output": 9000, "cached": 80000, "source": "host_usage | manual | unavailable" },
   "model_tiers": { "default": 10, "deep-reasoning": 0 },   // stages run on each tier
   "evidence": { "pass": 4, "fail": 0, "not_run": 0, "blocked": 0 },
@@ -1469,6 +1469,8 @@ Rules:
 - Log a policy read every time a skill-pack file (or one section of it) is opened, including re-reads — re-reading is part of the cost being measured.
 - `tokens.source: unavailable` when the host shows no usage; never estimate.
 - `cohort` stays `null` outside a pilot.
+- Timestamps need a timezone (`Z` or an offset).
+- **Abandoned tasks.** When the Dev abandons a task (`refs/stage-contracts.md § Abandoning a task`), append one line with `outcome: "abandoned"`, whatever the stage, using the counters and evidence counts so far. The reason stays in `session.json`, never in this line. If the same session is resumed later, keep its `started_at` and counters: the report uses only the latest line of a session.
 
 ### `graph-stamp.json`
 
