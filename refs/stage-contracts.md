@@ -527,6 +527,9 @@ task on an explicitly selected device through the local evidence runner.
 Preflight/server failures remain blockers, never proof that no device exists.
 The adapter does not change gates or session state.
 
+Optional UI scenarios (`scripts/ui_scenario.py`) apply only to cases chosen at
+planning by `refs/ui-testing.md`. They add evidence and remove no requirement.
+
 ```yaml
 stage: "5_verify"
 
