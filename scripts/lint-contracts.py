@@ -25,6 +25,8 @@ that has already happened at least once (see docs review AOO-004/016/019/020):
                             FLOW == every refs/*.md header == latest CHANGELOG
  11. mode consistency     — rules naming the plan / handoff state the `fast`
                             case; plan_approval in standard and governed
+ 12. run mode             — ADR-0003: `auto` is opt-in, never the default, pushes
+                            only through auto_run.py, and ships disabled
 
 A line may mention a retired path only when it also contains the word
 "legacy" (migration guidance). CHANGELOG and docs/*Review* files are history
@@ -506,6 +508,22 @@ def check_delivery_workflow(root: str) -> Iterable[Finding]:
                       "delivery-workflow: `### Independent Reviewer` worker missing", "")
 
 
+def check_run_mode(root: str) -> Iterable[Finding]:
+    """ADR-0003: `auto` stays opt-in, pushes only through the guard, and the
+    shipped policy stays off."""
+    for path, needle in (
+        ("SKILL.md", "### Run mode"),
+        ("SKILL.md", "never fall back to `dev`"),
+        ("SKILL.md", "only through `scripts/auto_run.py`"),
+        ("refs/contracts-and-artifacts.md", '"run_mode": "dev | auto",  // absent = dev'),
+        ("refs/stage-contracts.md", "`run_mode: auto` the limit is never raised"),
+        ("workflows/fast.md", "SKILL.md § Run mode"),
+        ("templates/autonomous/autonomous.json", '"enabled": false'),
+    ):
+        if needle not in "\n".join(read_lines(os.path.join(root, path))):
+            yield Finding(path, 0, "run-mode: missing autonomous-mode rule", needle)
+
+
 COMPLIANCE_DOC = "refs/compliance-policy.md"
 CONTRACTS_DOC = "refs/contracts-and-artifacts.md"
 STAGES_DOC = "refs/stage-contracts.md"
@@ -619,7 +637,7 @@ CHECKS: Tuple[Callable[[str], Iterable[Finding]], ...] = (
     check_stage_ids, check_ref_tier, check_readiness_scope, check_source_mode_inputs,
     check_skipped_stage, check_read_phase_git, check_team_docs_lifecycle,
     check_tdd_exemptions, check_fast_path, check_single_session_schema, check_model_routing,
-    check_delivery_workflow, check_mode_consistency, check_versions, check_task_graph, check_evidence_contract,
+    check_delivery_workflow, check_run_mode, check_mode_consistency, check_versions, check_task_graph, check_evidence_contract,
 )
 
 

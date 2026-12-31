@@ -160,5 +160,7 @@ graphify-out/                                 ← architecture graph (fallback t
 | Check tool readiness | "audit tools" |
 | Hand off to another dev | "dừng lại, bàn giao cho \<dev-name\>" |
 | Let the agent commit locally (default: the Dev commits; the agent never pushes) | "commit each task" / "commit once at the end" |
+| Keep a task's state off this machine | "save task ANDROID-XX" — needs setup, `docs/autonomous-mode.md` |
+| Take a task over from an autonomous agent | "take over ANDROID-XX" — `docs/autonomous-mode.md` |
 | View all active tasks | Read `.project-orchestration/status.json` |
 | View task handoff state | Read `docs/ai/tasks/{task_id}/handoff.md` |

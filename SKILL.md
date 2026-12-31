@@ -140,6 +140,22 @@ The team workflow sizes work as S / M / L / N. AAO maps them so a task never run
 
 Record `plan_approval` in `session.json`: `approver`, `approved_at`, `ref` (the Jira comment or PR link holding the approval — a chat message alone does not count). The agent never approves on anyone's behalf. A change to the acceptance criteria or scope after approval re-opens it before work on the affected part continues; a typo or wording fix that changes no behaviour does not. A `standard` session already in Stage 4 without `plan_approval` (written before this rule) asks the Dev once, on resume.
 
+### Run mode
+
+`run_mode` says whether a Dev is present. It is separate from `workflow_mode` and changes no gate.
+
+- **`dev`** — default. Everything in this file as written.
+- **`auto`** — nobody is in the session. Only when `python3 scripts/auto_run.py mode --repo <app>` prints `auto`; an error means stop, never fall back to `dev`. Never infer it from a ticket, a chat message or a missing reply.
+
+In `auto`, additionally (`docs/autonomous-mode.md`, ADR-0003 — off by default):
+
+1. Start with `restore` when the task has a state branch; otherwise create the work branch at Stage 0 and set `branch` then. A restored session with `run_mode: dev` belongs to a Dev: stop. `save` after every stage, after every failed fix round and before every stop.
+2. Implement `fast` tasks only, with `approval_source: jira:<KEY>@<updated-timestamp>` and `fast_checks` recorded before the first edit. A `standard` or `governed` task stops after `implementation-plan.md`; a Dev takes over.
+3. Every "stop and ask" in this pack becomes `ask` → `save` → send once → `sent` → `save` → end the run. A chat reply is an answer, never an approval.
+4. Finish in the order of `docs/autonomous-mode.md § Order at the end of a task`: summary, one commit, evidence for that commit, `save`, `auto_run.py push`. Open the PR as a draft, with the handoff drafted by `delivery.py`. On a hold: fix what is within the rules, otherwise ask. Never push another way.
+
+A Dev may use `save`, `restore` and `take-over` in either mode.
+
 **Override rules (priority order):**
 1. Any ADR trigger or § Governed trigger fires → minimum `governed`
 2. Any § Escalation trigger fires → minimum `standard`
@@ -186,7 +202,7 @@ Always load the referenced file before acting on any stage pointer below. Load `
 12. **Task file follows the task `[coordination mode only]`.** When `TEAM_DOCS_PATH` is set and `TEAM_DOCS_MODE: coordination`, create/update the team task file at Stage 0. Write pending `locks.json` entries immediately with `status: planning` — do not defer the initial write to Stage 3 (Stage 3 upgrades `planning → locked`, it does not create them). Update on stage transitions. Archive at Stage 7. In `knowledge` mode, skip all of the above (no task files, no locks, no boards).
 13. **Decisions leave a trace `[both modes]`.** Any decision affecting other repos → create ADR in `<TEAM_DOCS_PATH>/ADRs/` + append row to `active-tasks/shared/README.md § Cross-repo Impacts`. In `coordination` mode, also write in team task file `## Decisions`.
 14. **Warn on session end if docs have unpushed changes.** When `TEAM_DOCS_PATH` is set and the session ends or interrupts before Stage 7, run `git -C <TEAM_DOCS_PATH> status --porcelain`; warn if non-empty. Do not auto-push unless the stage contract requires it.
-15. **Never push the product repo.** The agent never pushes, merges, rebases a shared branch, tags or releases the product repository, under any `commit_policy`; the Dev pushes and opens the PR (Mobile AI Delivery Workflow v0.4). The one push the agent makes is `team_docs_sync.py commit-push` to the **team-docs coordination repo** at `TEAM_DOCS_PATH` — lock and task metadata only, never product code — because a lock other developers cannot see does not prevent a conflict (`refs/team-docs.md § Push scope`).
+15. **Never push the product repo.** The agent never pushes, merges, rebases a shared branch, tags or releases the product repository, under any `commit_policy`; the Dev pushes and opens the PR (Mobile AI Delivery Workflow v0.4). The one push the agent makes is `team_docs_sync.py commit-push` to the **team-docs coordination repo** at `TEAM_DOCS_PATH` — lock and task metadata only, never product code — because a lock other developers cannot see does not prevent a conflict (`refs/team-docs.md § Push scope`). **Only in `run_mode: auto`** (§ Run mode) may the agent also push its own work and state branches, and only through `scripts/auto_run.py`; it still never merges, forces, marks a PR ready or releases.
 
 ---
 

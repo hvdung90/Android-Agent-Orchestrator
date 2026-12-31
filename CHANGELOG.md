@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Optional autonomous run mode (ADR-0003; off by default).**
+  `run_mode: dev` stays the default and behaves as before. With `run_mode: auto`,
+  enabled by both the environment and a policy on the base branch, an agent may
+  work on `fast` tasks with no Dev in the session. `scripts/auto_run.py` saves and
+  restores task state on a side branch, records questions to humans, lets a Dev
+  take over, and pushes the work branch only when its checks pass.
+  `scripts/auto_policy.py` repeats the diff rules in the app's CI. Not yet tried on
+  a hosted agent or a real app. See `docs/autonomous-mode.md`.
 - **FAST rules no longer contradict each other.** The absolute rules, Gate E,
   the Artifact Integrity Check, the resume integrity check and the Stage 3/7
   contracts now exempt `fast` from the plan, handoff and separate closure

@@ -120,6 +120,14 @@ class RetiredPathTests(LintFixture):
         self.append("templates/preflight-report.md", "- read memory/session.json")
         self.assert_flagged("session-path", "templates/preflight-report.md:")
 
+    def test_autonomous_mode_must_ship_disabled(self):
+        path = os.path.join(self.root, "templates/autonomous/autonomous.json")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text.replace('"enabled": false', '"enabled": true'))
+        self.assert_flagged("run-mode", "templates/autonomous/autonomous.json:")
+
     def test_legacy_mention_is_allowed(self):
         self.append("refs/team-docs.md",
                     "If the legacy `active-tasks/locks.json` exists, migrate it.")

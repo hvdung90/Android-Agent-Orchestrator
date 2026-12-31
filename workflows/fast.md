@@ -4,6 +4,8 @@ _For `workflow_mode = fast` with `graph_impact = low` (ref tier LIGHT). Follow t
 
 FAST is for an isolated change with clear acceptance criteria: a UI or resource tweak, a single-file bug fix, an isolated logic fix — at most 2 files in one module. Everything that keeps the work safe still applies; only process paperwork is dropped.
 
+_No Dev in the session (`scripts/auto_run.py mode` prints `auto`)? Also follow `SKILL.md § Run mode`: `fast_checks` is required, and every "ask" below goes through `auto_run.py ask`._
+
 ## Safety invariants — never dropped
 
 - No secret in context or output: never open `.agent-auth.yaml`; use `python3 templates/agent_auth.py status` / `exec` (`refs/auth-bootstrap.md`).

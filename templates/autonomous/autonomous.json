@@ -1,0 +1,18 @@
+{
+  "schema": "aao-autonomous/1",
+  "enabled": false,
+  "work_branch_prefix": "claude/aao/",
+  "state_branch_prefix": "claude/aao-state/",
+  "max_files": 2,
+  "protected_paths": [
+    "*billing*", "*purchase*", "*paywall*", "*subscription*", "*entitlement*",
+    "*auth*", "*login*", "*account*", "*session*", "*keychain*", "*crypto*",
+    "*migration*", "*database*", "*remoteconfig*", "*remote_config*",
+    "*deeplink*", "*notification*", "*messaging*", "*mediation*",
+    "*application.kt", "*initializer.kt", "*baselib*"
+  ],
+  "approval_url_prefixes": [
+    "https://YOUR-TEAM.atlassian.net/browse/",
+    "https://github.com/YOUR-ORG/YOUR-APP/pull/"
+  ]
+}
