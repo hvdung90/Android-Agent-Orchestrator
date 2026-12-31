@@ -193,6 +193,66 @@ class DeliveryWorkflowTests(LintFixture):
         self.assert_flagged("delivery-workflow:", "refs/stage-contracts.md:")
 
 
+class ModeConsistencyTests(LintFixture):
+    """A rule that names an artifact FAST does not produce must say so, and
+    STANDARD / GOVERNED share one recorded plan approval."""
+
+    def drop_fast(self, rel, anchor):
+        """Remove the word `fast` from the single line containing anchor."""
+        lines = self.read(rel).split("\n")
+        hits = [i for i, l in enumerate(lines) if anchor in l]
+        self.assertEqual(len(hits), 1, f"anchor must be unique in {rel}: {anchor}")
+        self.assertIn("fast", lines[hits[0]].lower())
+        lines[hits[0]] = re.sub("fast", "light", lines[hits[0]], flags=re.I)
+        self.write(rel, "\n".join(lines))
+
+    def test_absolute_rules_must_scope_fast(self):
+        for anchor in ("2. Human approval at Gate D", "5. Stage 7 Task Changelog", "11. Generating",
+                       "12. Generating", "17. Impact closure"):
+            with self.subTest(anchor=anchor):
+                original = self.read("refs/compliance-policy.md")
+                self.drop_fast("refs/compliance-policy.md", anchor)
+                self.assert_flagged("mode-consistency:", "refs/compliance-policy.md:")
+                self.write("refs/compliance-policy.md", original)
+
+    def test_violation_list_must_scope_fast(self):
+        self.drop_fast("refs/compliance-policy.md", "- Implementation begins before `implementation-plan.md`")
+        self.assert_flagged("mode-consistency:", "refs/compliance-policy.md:")
+
+    def test_integrity_check_must_scope_fast(self):
+        for anchor in ("handoff.md exists and status", "implementation-plan.md has no placeholder"):
+            with self.subTest(anchor=anchor):
+                original = self.read("refs/contracts-and-artifacts.md")
+                self.drop_fast("refs/contracts-and-artifacts.md", anchor)
+                self.assert_flagged("mode-consistency:", "refs/contracts-and-artifacts.md:")
+                self.write("refs/contracts-and-artifacts.md", original)
+
+    def test_gate_e_must_scope_fast(self):
+        self.drop_fast("refs/contracts-and-artifacts.md", "exists with exact files, test commands")
+        self.assert_flagged("mode-consistency:", "refs/contracts-and-artifacts.md:")
+
+    def test_stage_outputs_must_scope_fast(self):
+        for anchor in ("handoff.md (generated when", "handoff.md: status set to complete"):
+            with self.subTest(anchor=anchor):
+                original = self.read("refs/stage-contracts.md")
+                self.drop_fast("refs/stage-contracts.md", anchor)
+                self.assert_flagged("mode-consistency:", "refs/stage-contracts.md:")
+                self.write("refs/stage-contracts.md", original)
+
+    def test_plan_approval_back_to_governed_only_is_flagged(self):
+        self.replace("refs/stage-contracts.md", "plan_approval set when workflow_mode is standard",
+                     "plan_approval set when workflow_mode is governed")
+        self.assert_flagged("mode-consistency:", "refs/stage-contracts.md:")
+
+    def test_plan_approval_section_required(self):
+        self.replace("SKILL.md", "### Plan approval", "### Plans")
+        self.assert_flagged("mode-consistency:", "SKILL.md:")
+
+    def test_missing_checked_section_is_flagged(self):
+        self.replace("refs/compliance-policy.md", "## 3. What can never be bypassed", "## 3. Absolute rules")
+        self.assert_flagged("mode-consistency:", "refs/compliance-policy.md:")
+
+
 class StageMinusOneStateTests(LintFixture):
     """Stage -1 has no task_id: its state lives in reports/preflight.md."""
 

@@ -29,7 +29,7 @@ class ResumeTests(unittest.TestCase):
               'module':':search','variant':'debug','expected':['Search#back'],'inputs':['src']}}},
             {'id':'B','ac':'AC-02','blocked_by':['A'],'checks':['empty']}]}
         self.session={'task_id':'SEARCH-42','stage_id':'4_implementation','stage_reached':4,'stage_status':'in_progress',
-                      'workflow_mode':'standard','requirements_approved':True,'code_owner':'dev','branch':branch,
+                      'workflow_mode':'standard','requirements_approved':True,'plan_approval':{'approver':'dev','approved_at':'2026-12-31','ref':'jira:42'},'code_owner':'dev','branch':branch,
                       'task_graph':{'plan_digest':task_graph.digest(self.plan),'write_access':'clear','tasks':{
                         'A':{'status':'in_progress','check_records':{'search':'evidence/A.json'}}}}}
 

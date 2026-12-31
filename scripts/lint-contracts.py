@@ -23,6 +23,8 @@ that has already happened at least once (see docs review AOO-004/016/019/020):
                             Independent Reviewer at Stage 6; never push product repo
  10. version headers      — SKILL frontmatter == SKILL heading == README ==
                             FLOW == every refs/*.md header == latest CHANGELOG
+ 11. mode consistency     — rules naming the plan / handoff state the `fast`
+                            case; plan_approval in standard and governed
 
 A line may mention a retired path only when it also contains the word
 "legacy" (migration guidance). CHANGELOG and docs/*Review* files are history
@@ -504,6 +506,42 @@ def check_delivery_workflow(root: str) -> Iterable[Finding]:
                       "delivery-workflow: `### Independent Reviewer` worker missing", "")
 
 
+COMPLIANCE_DOC = "refs/compliance-policy.md"
+CONTRACTS_DOC = "refs/contracts-and-artifacts.md"
+STAGES_DOC = "refs/stage-contracts.md"
+PLAN_OR_HANDOFF = re.compile(r"implementation-plan\.md|handoff\.md")
+# (file, section start, section end, lines that must say how `fast` differs)
+FAST_SCOPED: Tuple[Tuple[str, str, str, "re.Pattern[str]"], ...] = (
+    (COMPLIANCE_DOC, "## 3. What can never be bypassed", "## 4.",
+     re.compile(PLAN_OR_HANDOFF.pattern + r"|Gate D|Task Changelog|Impact closure")),
+    (COMPLIANCE_DOC, "## 5. Stage order enforcement", "## 6.", PLAN_OR_HANDOFF),
+    (CONTRACTS_DOC, "### Artifact Integrity Check", "### Skill Drift Check", PLAN_OR_HANDOFF),
+    (CONTRACTS_DOC, "### Gate E — Design ready", "### Gate E.5", PLAN_OR_HANDOFF),
+    (STAGES_DOC, "## Stage 3 —", "## Stage 4", re.compile(r"^\s+- .*(?:" + PLAN_OR_HANDOFF.pattern + ")")),
+    (STAGES_DOC, "## Stage 4 —", "## Stage 5", re.compile(r"^\s+- .*(?:" + PLAN_OR_HANDOFF.pattern + ")")),
+    (STAGES_DOC, "## Stage 7 —", "## Stage 8", re.compile(r"^\s+- .*(?:" + PLAN_OR_HANDOFF.pattern + ")")),
+)
+
+
+def check_mode_consistency(root: str) -> Iterable[Finding]:
+    """`fast` has no plan file and usually no handoff, so every rule demanding
+    one must state the `fast` case; `standard` and `governed` both need a
+    recorded plan approval before Stage 4."""
+    for path, start, end, pattern in FAST_SCOPED:
+        lines = section(read_lines(os.path.join(root, path)), start, end)
+        if not lines:
+            yield Finding(path, 0, f"mode-consistency: section `{start}` missing", "")
+        for no, line in lines:
+            if pattern.search(line) and "fast" not in line.lower():
+                yield Finding(path, no, "mode-consistency: say how this applies in `fast`", line.strip())
+    if "### Plan approval" not in read_lines(os.path.join(root, "SKILL.md")):
+        yield Finding("SKILL.md", 0, "mode-consistency: `### Plan approval` section missing", "")
+    stage4 = section(read_lines(os.path.join(root, STAGES_DOC)), "## Stage 4 —", "## Stage 5")
+    if not any("plan_approval" in l and "standard" in l and "governed" in l for _, l in stage4):
+        yield Finding(STAGES_DOC, stage4[0][0] if stage4 else 0,
+                      "mode-consistency: Stage 4 needs plan_approval in standard and governed", "")
+
+
 def first_match(path: str, pattern: str) -> Tuple[Optional[str], int]:
     regex = re.compile(pattern)
     for no, line in enumerate(read_lines(path), 1):
@@ -576,7 +614,7 @@ CHECKS: Tuple[Callable[[str], Iterable[Finding]], ...] = (
     check_stage_ids, check_ref_tier, check_readiness_scope, check_source_mode_inputs,
     check_skipped_stage, check_read_phase_git, check_team_docs_lifecycle,
     check_tdd_exemptions, check_fast_path, check_single_session_schema, check_model_routing,
-    check_delivery_workflow, check_versions, check_task_graph, check_evidence_contract,
+    check_delivery_workflow, check_mode_consistency, check_versions, check_task_graph, check_evidence_contract,
 )
 
 

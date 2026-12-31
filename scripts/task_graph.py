@@ -137,7 +137,7 @@ def advise(plan, session):
             holds.append(field + "_required")
     if session.get("blocker"):
         holds.append("session_blocked")
-    if mode == "governed":
+    if mode in ("standard", "governed"):
         approval = session.get("plan_approval")
         if not isinstance(approval, dict) or not all(nonempty(approval.get(k)) for k in
                                                     ("approver", "approved_at", "ref")):

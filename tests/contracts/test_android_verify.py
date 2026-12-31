@@ -145,7 +145,7 @@ raise SystemExit(c['exit'])
         binding={'module':':app','variant':'debug','expected':['SearchTest#backKeepsQuery'],'inputs':['src','gradlew']}
         plan={'schema':task_graph.SCHEMA,'tasks':[{'id':'A','ac':'AC-01','blocked_by':[],'checks':['ui'],
                                                 'verification':{'ui':binding}}]}
-        session={'workflow_mode':'standard','requirements_approved':True,'code_owner':'dev','branch':'feature/search',
+        session={'workflow_mode':'standard','requirements_approved':True,'plan_approval':{'approver':'dev','approved_at':'2026-12-31','ref':'jira:42'},'code_owner':'dev','branch':'feature/search',
                  'task_graph':{'plan_digest':task_graph.digest(plan),'write_access':'clear','tasks':{
                    'A':{'status':'complete','evidence_refs':['evidence/run.json'],'check_records':{'ui':'evidence/run.json'}}}}}
         review=delivery.inspect(plan,session,self.repo)

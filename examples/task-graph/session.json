@@ -4,6 +4,11 @@
   "code_owner": "dev-example",
   "branch": "feature/search-notes",
   "blocker": null,
+  "plan_approval": {
+    "approver": "dev-example",
+    "approved_at": "2026-12-31T09:00:00Z",
+    "ref": "example-only/jira-comment"
+  },
   "task_graph": {
     "plan_digest": "315b8464361bf9454d64f647ab0fcd5c582b94236f58727626e8c72c3ce3d15c",
     "write_access": "clear",

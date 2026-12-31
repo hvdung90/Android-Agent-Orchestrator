@@ -24,6 +24,7 @@ def plan():
 def session(p):
     return {"workflow_mode": "standard", "requirements_approved": True,
             "code_owner": "dev", "branch": "feature/search", "blocker": None,
+            "plan_approval": {"approver": "dev", "approved_at": "2026-12-31", "ref": "jira:42"},
             "task_graph": {"plan_digest": graph.digest(p), "tasks": {},
                            "write_access": "clear"}}
 
@@ -114,13 +115,17 @@ class GraphTests(unittest.TestCase):
                                          for n in ("B", "C")}
         self.assertEqual(graph.advise(p, s)["recheck_required"], ["B", "C"])
 
-    def test_governed_approval(self):
+    def test_plan_approval_in_standard_and_governed(self):
         p = plan()
-        s = session(p)
-        s["workflow_mode"] = "governed"
-        self.assertIn("plan_approval_required", graph.advise(p, s)["hold_reasons"])
-        s["plan_approval"] = {"approver": "lead", "approved_at": "2026-12-15", "ref": "jira:42"}
-        self.assertEqual(graph.advise(p, s)["suggested_task"], "A")
+        for mode in ("standard", "governed"):
+            with self.subTest(mode=mode):
+                s = session(p)
+                s["workflow_mode"] = mode
+                self.assertEqual(graph.advise(p, s)["suggested_task"], "A")
+                s["plan_approval"]["ref"] = ""
+                self.assertIn("plan_approval_required", graph.advise(p, s)["hold_reasons"])
+                del s["plan_approval"]
+                self.assertIn("plan_approval_required", graph.advise(p, s)["hold_reasons"])
 
     def test_missing_owner_approval_lock_or_blocker_holds(self):
         for key, value, reason in [("requirements_approved", False, "requirements_approval_required"),

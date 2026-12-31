@@ -28,7 +28,7 @@ class DeliveryTests(unittest.TestCase):
             {'id':'A','ac':'AC-01','blocked_by':[],'checks':['search'],'verification':{'search':binding}},
             {'id':'B','ac':'AC-02','blocked_by':['A'],'checks':['empty'],'verification':{'empty':binding}},
         ]}
-        self.session = {'workflow_mode':'standard','requirements_approved':True,'code_owner':'dev','branch':'feature/search',
+        self.session = {'workflow_mode':'standard','requirements_approved':True,'plan_approval':{'approver':'dev','approved_at':'2026-12-31','ref':'jira:42'},'code_owner':'dev','branch':'feature/search',
                         'task_graph':{'plan_digest':task_graph.digest(self.plan),'write_access':'clear','tasks':{
                             'A':{'status':'complete','evidence_refs':['evidence/A.json'],'check_records':{'search':'evidence/A.json'}}}}}
 
@@ -95,6 +95,7 @@ class DeliveryTests(unittest.TestCase):
     def test_approval_hold_is_preserved(self):
         self.capture()
         self.session['workflow_mode']='governed'
+        del self.session['plan_approval']
         r=delivery.inspect(self.plan,self.session,self.repo)
         self.assertIn('plan_approval_required',r['advice']['hold_reasons'])
 

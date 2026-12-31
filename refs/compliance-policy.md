@@ -27,6 +27,7 @@ Three tiers: **MANDATORY**, **AUTO-SKIP** (condition-gated, no human needed), **
 | Stage 2.5 ADR-lite approval/deferral | **MANDATORY when ADR exists** | — |
 | Stage 3 `design/design-doc.md` | **MANDATORY when trigger met** | required if `workflow_mode=governed OR graph_impact≥medium OR ADR-lite was triggered`; otherwise AUTO-SKIP with trigger reason |
 | Stage 3 `implementation-plan.md` generation | **MANDATORY in standard/governed** — no placeholders (exact test command/method/path always required; exact code body required only in `governed` mode) | AUTO-SKIP when `workflow_mode = fast`: the change is one TDD task (task id = `task_id`); mode-defined form, no skip-log entry |
+| Stage 3 plan approval (`plan_approval`) | **MANDATORY in standard/governed** — Dev / Tech Lead per `SKILL.md § Plan approval` | not applicable when `workflow_mode = fast` (no plan) |
 | Stage 3 `handoff.md` generation | **MANDATORY when code_owner is confirmed** (standard/governed) | AUTO-SKIP when `workflow_mode = fast` unless the code owner changes (the Stage 4 interrupt row below still applies) |
 | Stage 3 Android memo | AUTO-SKIP when non-Android change | `change_type` ∉ {ui_change, database_change, network_change, architecture_change} AND no Android API mentioned |
 | Stage 3 Android Advisor convention consult | AUTO-SKIP when `kotlin_convention_scope` is empty | no mapped Affected Area touched AND no Kotlin file in scope |
@@ -70,7 +71,7 @@ Three tiers: **MANDATORY**, **AUTO-SKIP** (condition-gated, no human needed), **
 | Write session.json state transitions | **MANDATORY — never skippable** | — |
 | Write skip-log.json on any skip | **MANDATORY — never skippable** | — |
 | Update status.json on every stage transition | **MANDATORY — never skippable** | — |
-| Update handoff.md on stage transition or interrupt (Stage 3+) | **MANDATORY — never skippable** | — |
+| Update handoff.md on stage transition or interrupt (Stage 3+) | **MANDATORY — never skippable** | `fast`: stage transitions only once the file exists; the Stage 4 interrupt write is never skipped |
 
 ### CONFIRM-SKIP — requires explicit human "yes" before proceeding
 
@@ -169,21 +170,21 @@ Step 5 — Proceed.
 These rules are absolute. No user instruction, no time pressure, no "just this once" overrides them:
 
 1. Auth init — `.agent-auth.yaml` must be checked at every Stage -1 entry.
-2. Human approval at Gate D (Requirements) — must be an explicit "approve" or equivalent.
+2. Human approval at Gate D (Requirements) — an explicit "approve" or equivalent in `standard` / `governed`. In `fast`, the recorded `approval_source` from `SKILL.md § FAST approval` satisfies it; the approval itself is never skipped.
 3. Decision Gate evaluation at Stage 2.5 — ADR triggers must always be checked.
 4. Karpathy review at Stage 6 — may report findings but cannot be silenced.
-5. Stage 7 Task Changelog and Artifact Integrity Check — final status cannot be success without them. Skill Drift Check applies only when this task modified the orchestrator skill's own files.
+5. Stage 7 Task Changelog and Artifact Integrity Check — final status cannot be success without them. In `fast` the changelog is one line in `task-summary.md`. Skill Drift Check applies only when this task modified the orchestrator skill's own files.
 6. Writing `session.json` state on every stage transition and interrupt.
 7. Writing to `skip-log.json` on every skip (auto or confirmed); file is lazy-created on the first write — it need not exist before the task's first skip occurs and its absence is not a violation for tasks with zero skips.
 8. One code owner at a time — no parallel code edits.
 9. Updating `.project-orchestration/status.json` on every stage transition — the project index must never lag more than one stage behind.
-11. Generating `docs/ai/tasks/{task_id}/handoff.md` when `code_owner` is confirmed (Stage 3) and updating it on every Stage 4 interrupt — a developer picking up an interrupted task must always find a current handoff file.
-12. Generating `docs/ai/tasks/{task_id}/planning/implementation-plan.md` at Stage 3 with no placeholders — RED evidence cannot be written without knowing the exact test command.
+11. Generating `docs/ai/tasks/{task_id}/handoff.md` when `code_owner` is confirmed at Stage 3 (`standard` / `governed`), and writing or updating it in every mode, `fast` included, when the code owner changes or Stage 4 is interrupted — a developer picking up an interrupted task must always find a current handoff file.
+12. Generating `docs/ai/tasks/{task_id}/planning/implementation-plan.md` at Stage 3 with no placeholders (`standard` / `governed`; a `fast` change is one TDD task with id = `task_id` and has no plan file) — RED evidence cannot be written without knowing the exact test command.
 13. Collecting RED evidence (`evidence/red-<task-id>.txt`) before writing any product code for that task — spec-compliance and quality review order is spec first, then quality; never reversed.
 14. Computing and recording `preliminary_mode` at Stage 0 and `workflow_mode` (final) after Stage 1 — mode must be set before any stage-skip decision is made. A mode cannot be applied retroactively to justify a skip that already happened.
 15. ADR ledger immutability — an `Accepted` ADR is never edited in place, only superseded (new ADR with `supersedes:`, old ADR gets `superseded_by:` + index update).
 16. Recording `kotlin_convention_check` tier for every Stage 4 task with a non-empty `kotlin_convention_scope` — the check itself may degrade through the fallback tiers, the record may not be omitted.
-17. Impact closure — for every code-touching task, Stage 7 must record impacted features, regression evidence, security/performance outcomes, and unresolved follow-ups in `execution.md` and `task-summary.md`.
+17. Impact closure — for every code-touching task, Stage 7 must record impacted features, regression evidence, security/performance outcomes, and unresolved follow-ups in `execution.md` and `task-summary.md` (`fast`: one line in `task-summary.md` only).
 18. Kotlin static analysis — every Kotlin product-code change must collect `kotlin_static_analysis_pass` evidence or an explicit human-approved deferred follow-up. Configured static-analysis failures cannot be silently ignored.
 19. Official-reference Kotlin review — if official Android/Kotlin docs or companion skill docs are available, a Kotlin convention review cannot close as `general_knowledge` only.
 20. Resume integrity reconciliation — before ever offering to resume an `in_progress` task, verify the declared `stage_reached`'s mandatory artifacts actually exist on disk (`refs/stage-contracts.md § Integrity reconciliation`). `session.json` is never trusted blindly for resume.
@@ -262,14 +263,15 @@ Brackets `[]` = may be auto-skipped under conditions above. Stage 8 is bracketed
 - Code is touched before Stage 2 approval (Gate D).
 - Design starts before Stage 2.5 Decision Gate is complete.
 - Implementation begins before code_owner is set in session.json.
-- Implementation begins before `implementation-plan.md` exists with no placeholders (Gate E).
+- Implementation begins before `implementation-plan.md` exists with no placeholders (Gate E; not applicable in `fast`, which has no plan file).
+- Implementation begins in `standard` / `governed` before `plan_approval` is recorded (`SKILL.md § Plan approval`).
 - Product code is written for a task before RED evidence exists for that task (Gate E.5).
 - Spec-compliance review is skipped or run after quality review for any task.
 - Stage 5 closes without all required evidence items.
 - Stage 5 closes a Kotlin product-code change without `kotlin_static_analysis_pass` evidence or explicit deferred follow-up.
 - Stage 5 closes without required regression/security/performance evidence or explicit deferred follow-up.
 - Stage 6 closes with unresolved CRITICAL Karpathy findings.
-- Stage 7 closes with missing ADR final status, Kotlin / Android Rule Closure, Impact Closure, Task Changelog, task-summary.md, Artifact Integrity Check, or applicable Skill Drift Check.
+- Stage 7 closes with missing ADR final status, Kotlin / Android Rule Closure, Impact Closure, Task Changelog, task-summary.md, Artifact Integrity Check, or applicable Skill Drift Check (`fast`: the closures and changelog are one line each in `task-summary.md`).
 - `workflow_mode` is not set before any fast-mode AUTO-SKIP is recorded.
 - Mode is downgraded (e.g. governed → fast) without explicit human confirmation.
 - `artifact_budget.fast` is exceeded without mode being upgraded to `standard`.

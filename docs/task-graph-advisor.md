@@ -79,7 +79,7 @@ No Android runtime or pilot result has been measured here.
 | 01, missing blocker | Validation error identifies both IDs. |
 | 02, cycle | Validation error reports the cycle path. |
 | 03, multiple ready tasks | Lists all ready tasks, suggests at most one. |
-| 04, governed approval missing | Holds pending a declared plan approval. |
+| 04, plan approval missing (`standard` or `governed`) | Holds pending a declared plan approval. |
 | 05, code changed after test | Evidence review with `--repo` holds declared completions whose scoped inputs changed. |
 | 06, expected test absent from report | Evidence review compares exact test IDs and input scope against the plan. |
 | 07, interrupted after test | `resume.py` reviews fresh evidence and explicit candidate pointers without promoting task state. Full integrity reconciliation remains required. |

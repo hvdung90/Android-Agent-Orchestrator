@@ -487,7 +487,7 @@ All task types start with Stage -1.
         │
         ▼
   ┌───────────────────────────────────────────────────────┐
-  │  HANDOFF ARTIFACT GENERATED (MANDATORY)               │
+  │  HANDOFF ARTIFACT GENERATED (standard / governed)     │
   │                                                       │
   │  docs/ai/tasks/{task_id}/handoff.md → CREATED        │
   │  .project-orchestration/status.json → UPDATED        │
@@ -896,6 +896,8 @@ Docs finalization (Stage 7)
 ⑦  Stage 3 → Stage 4   :  Missing design doc + single code owner
                            Missing branch name or assignee (must be set before coding)
                            implementation-plan.md missing or contains placeholders (Gate E)
+                           plan_approval missing: Dev (standard), Tech Lead (governed)
+                           (fast has no plan, plan approval or design doc)
 ⑧  Stage 4 per-task    :  Product code written before RED evidence exists (Gate E.5),
                            with no recorded exemption from compliance-policy § TDD exemption table
                            Spec-compliance review skipped or run after quality review
@@ -904,7 +906,7 @@ Docs finalization (Stage 7)
 ⑪  Stage 6 → Stage 7   :  Karpathy review has not passed
 ⑫  Stage 7 → Close     :  Missing ADR final status, Task Changelog,
                            Artifact Integrity Check, or applicable Skill Drift Check
-                           handoff.md not finalized to status: complete
+                           handoff.md not finalized to status: complete (fast: only if it exists)
 ```
 
 ---
@@ -1016,8 +1018,8 @@ READ by incoming dev (by priority):
 ### handoff.md update triggers
 
 ```
-Stage 3  → code_owner confirmed   → CREATE (initial)
-Stage 4  → interrupt / stop       → UPDATE (files modified, next action)
+Stage 3  → code_owner confirmed   → CREATE (standard / governed; fast: only if the owner changes)
+Stage 4  → interrupt / stop       → UPDATE (every mode; fast creates it here)
 Stage 4  → pr_url created         → UPDATE (add PR link)
 Stage 5  → evidence collected     → UPDATE (evidence paths)
 Stage 7  → task closed            → FINALIZE (status: complete)

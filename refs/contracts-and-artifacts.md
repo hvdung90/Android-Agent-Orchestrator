@@ -791,15 +791,16 @@ Required Drift Check section — split into two parts with different applicabili
 ### Artifact Integrity Check (always MANDATORY, every task)
 
 - [ ] .project-orchestration/status.json exists and task entry is current
-- [ ] docs/ai/tasks/{task_id}/handoff.md exists and status matches session.json stage_status
-- [ ] docs/ai/tasks/{task_id}/planning/implementation-plan.md has no placeholder (TBD/TODO/similar to Task N)
+- [ ] docs/ai/tasks/{task_id}/handoff.md exists and status matches session.json stage_status (fast: only if the owner changed or Stage 4 was interrupted)
+- [ ] docs/ai/tasks/{task_id}/planning/implementation-plan.md has no placeholder (TBD/TODO/similar to Task N) (fast: not applicable, no plan file)
+- [ ] standard / governed: session.json plan_approval is set for the current plan (fast: not applicable)
 - [ ] RED evidence exists for each completed Stage 4 task (unless TDD exemption recorded)
 - [ ] docs/ai/decisions/README.md exists and has exactly one row per ADR file present in docs/ai/decisions/ (no orphaned file, no orphaned row)
 - [ ] no Accepted ADR's Decision/Consequences text was hand-edited outside a supersede (status/superseded_by/index-row change only)
 - [ ] if docs/ai/architecture/ exists: docs/ai/architecture/README.md lists every domain file present, and no domain file is missing a Change Log entry for this task's changes when the § 4e trigger was met
 - [ ] every completed Stage 4 task with a non-empty `kotlin_convention_scope` has a recorded `kotlin_convention_check` tier — no silent omission
-- [ ] every Kotlin product-code change has Kotlin / Android Rule Closure with static-analysis evidence or an Unavailable-tool record (see § Unavailable-tool record)
-- [ ] every required regression/security/performance row from context-pack appears in Impact Closure with evidence, blocker, or deferred follow-up
+- [ ] every Kotlin product-code change has Kotlin / Android Rule Closure with static-analysis evidence or an Unavailable-tool record (see § Unavailable-tool record) (fast: one line in task-summary.md)
+- [ ] every required regression/security/performance row from context-pack appears in Impact Closure with evidence, blocker, or deferred follow-up (fast: rows from session.json["context"], one line in task-summary.md)
 - [ ] docs/ai/tasks/{task_id}/task-summary.md exists and includes impact summary, evidence summary, and follow-up watchlist
 
 ### Skill Drift Check (MANDATORY only when this task modified the orchestrator skill's own files — `SKILL.md`, `refs/**`, `templates/**`, `docs/FLOW.md`, or `CHANGELOG.md`; otherwise AUTO-SKIP — write the skip to `skip-log.json`)
@@ -827,7 +828,7 @@ The report includes partial stage/artifact checks and current Git context.
 Review it before updating this handoff. It never modifies the handoff, session,
 approval, lock or stage, and does not establish full stage integrity.
 
-Purpose: one-page snapshot for developer handoff. Auto-generated when `code_owner` is set (Stage 3) and regenerated whenever `assignee`, `branch`, `pr_url`, or `stage_reached` changes. Any developer can read this file alone to understand current task state without opening `session.json` or artifact folders.
+Purpose: one-page snapshot for developer handoff. Auto-generated when `code_owner` is set (Stage 3) and regenerated whenever `assignee`, `branch`, `pr_url`, or `stage_reached` changes. In `fast` it is written only when the code owner changes or Stage 4 is interrupted, then kept current. Any developer can read this file alone to understand current task state without opening `session.json` or artifact folders.
 
 Required front matter:
 
@@ -1028,11 +1029,11 @@ Required when design-doc trigger is met (`workflow_mode = governed` OR `graph_im
 - `docs/ai/tasks/{task_id}/design/design-doc.md` exists and contains the required sections from § 3,
 
 Required when design-doc trigger is not met:
-- `implementation-plan.md` exists with ≤ 5 tasks, no placeholders,
 - AUTO-SKIP for design doc written to `skip-log.json` with the trigger reason,
 
-Required (all modes):
-- `implementation-plan.md` exists with exact files, test commands, RED/GREEN/commit steps (no placeholders),
+Required (all modes, unless a line says otherwise):
+- `implementation-plan.md` exists with exact files, test commands, RED/GREEN/commit steps, no placeholders, within § Artifact budget (`fast`: no plan file — one TDD task, id = `task_id`),
+- `plan_approval` recorded in `standard` / `governed` (`SKILL.md § Plan approval`; not applicable in `fast`),
 - Android memo exists if Android-specific,
 - approved or deferred ADR-lite linked if one was required,
 - single code owner selected,
@@ -1348,7 +1349,7 @@ In-progress task state — allows resume after an interruption.
   "pr_url": "https://github.com/org/repo/pull/123 | null",
   "requirements_approved": false,
   "independent_review": null,   // standard/governed: { "status": "done | pending_pr_review", "reviewer": "subagent | pr_reviewer", "verdict": "NO_BLOCKING_FINDINGS | CHANGES_REQUIRED | INCOMPLETE", "head_revision": "<sha>" }; fast: { "status": "not_required" }
-  "plan_approval": null,   // governed only: { "approver": "<Tech Lead / delegated senior>", "approved_at": "<ISO>", "ref": "<Jira comment or PR link>" } — SKILL.md § Governed plan approval
+  "plan_approval": null,   // standard / governed: { "approver": "<standard: the Dev; governed: Tech Lead / delegated senior>", "approved_at": "<ISO>", "ref": "<Jira comment or PR link>" }; fast: null — SKILL.md § Plan approval
   "approval_source": "human | jira:<KEY>@<updated-timestamp> | scope_confirmation | null",   // fast may use jira/scope_confirmation (SKILL.md § FAST approval); standard/governed: human
   "adr_required": false,
   "adr_status": "proposed | accepted | deferred | superseded | not_required | null",

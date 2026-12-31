@@ -64,7 +64,7 @@ Mode is derived at Stage 0 and finalized at the end of Stage 1. Human override i
 | Mode | Use when | Stage sequence | Artifact depth |
 |---|---|---|---|
 | **fast** | Isolated change with clear AC: UI/resource tweak, single-file bug fix, isolated logic fix, ≤ 2 files, no architecture impact, no escalation trigger | -1 → 0 → 1(inline) → 2(approval only) → 2.5(trigger check) → 3(owner + branch) → 4 → 5 → 6(diff review) → 7(summary) | Follow `workflows/fast.md`. Requirements, context and discovery inline in `session.json`; no requirements/design/plan files; the whole change is one TDD task |
-| **standard** | Normal Android feature, multi-file, single module, clear requirements | -1 → 0 → 1 → [1.5] → 2 → [2.5] → 3 → 4 → 5 → 6 → 7 | Requirements ≤ 120 lines, design ≤ 180 lines |
+| **standard** | Normal Android feature, multi-file, single module, clear requirements | -1 → 0 → 1 → [1.5] → 2 → [2.5] → 3 → 4 → 5 → 6 → 7 | Requirements ≤ 120 lines, design ≤ 180 lines; the Dev approves the plan once before Stage 4 |
 | **governed** | Large feature, migration, multi-module, a § Governed trigger (behaviour change in a sensitive area), any ADR trigger | Full -1 → 7; Tech Lead approves `implementation-plan.md` before Stage 4 | No restrictions |
 
 _`micro` was folded into `fast` (ADR-0001). A legacy session with `workflow_mode: micro` is read as `fast` on resume._
@@ -125,13 +125,20 @@ The team workflow sizes work as S / M / L / N. AAO maps them so a task never run
 | Team tier | AAO mode | Note |
 |---|---|---|
 | **S** | `fast` when it also fits FAST (≤ 2 files, one module, ≤ 5 AC, no trigger); otherwise `standard` | FAST is stricter than S, so this only ever raises the level |
-| **M** | `standard` | Plan approved once by the Dev |
-| **L** | `governed` | Tech Lead (or a delegated senior) approves `implementation-plan.md` before Stage 4 — § Governed plan approval |
+| **M** | `standard` | The Dev approves `implementation-plan.md` once before Stage 4 — § Plan approval |
+| **L** | `governed` | Tech Lead (or a delegated senior) approves `implementation-plan.md` before Stage 4 — § Plan approval |
 | **N** | out of scope | New app / Sprint 0 is planned by the team; its tasks come back as S / M / L |
 
-### Governed plan approval
+### Plan approval
 
-In `governed`, Stage 4 does not start until the Tech Lead or a delegated senior approves `implementation-plan.md`. Record `plan_approval` in `session.json`: `approver`, `approved_at`, `ref` (the Jira comment or PR link holding the approval — a chat message alone does not count). A change to the acceptance criteria or scope after approval re-opens it before work on the affected part continues.
+`standard` and `governed` do not start Stage 4 until `implementation-plan.md` is approved. `fast` has no plan and no plan approval.
+
+| Mode | Approver | How often |
+|---|---|---|
+| `standard` | The Dev who owns the task | Once per plan; no further stop between tasks |
+| `governed` | Tech Lead or a delegated senior | Before Stage 4, plus any approval gate the plan names |
+
+Record `plan_approval` in `session.json`: `approver`, `approved_at`, `ref` (the Jira comment or PR link holding the approval — a chat message alone does not count). The agent never approves on anyone's behalf. A change to the acceptance criteria or scope after approval re-opens it before work on the affected part continues; a typo or wording fix that changes no behaviour does not. A `standard` session already in Stage 4 without `plan_approval` (written before this rule) asks the Dev once, on resume.
 
 **Override rules (priority order):**
 1. Any ADR trigger or § Governed trigger fires → minimum `governed`
@@ -174,7 +181,7 @@ Always load the referenced file before acting on any stage pointer below. Load `
 7. **Karpathy applies to every code-touching step.** Apply principles even without the plugin installed; record how the gate was applied.
 8. **Every skip is logged.** Write to `skip-log.json` on every auto-skip and confirm-skip. Load `refs/compliance-policy.md` before any skip decision. MANDATORY steps cannot be skipped.
 9. **ADR ledger is global and immutable.** Never edit Accepted ADR text. When a decision changes, create a new superseding ADR.
-10. **`handoff.md` when code owner changes or Stage 4 interrupts.** `branch` and `assignee` must be set before Stage 4 begins.
+10. **`handoff.md` when code owner changes or Stage 4 interrupts** — every mode; `standard` / `governed` also create it at Stage 3. `branch` and `assignee` must be set before Stage 4 begins.
 11. **Team docs first, lazy.** If `TEAM_DOCS_PATH` is set, read `active-tasks/<repo>/locks.json` at Stage -1 `[coordination mode only]` (knowledge mode reads only `active-tasks/shared/README.md` and ADRs). Open markdown boards/tasks only on conflict, write, or explicit team status work. Reads never change the docs checkout (`templates/team_docs_sync.py read`: fetch + read from the upstream ref; no upstream or failed fetch → lock data `unknown`). Writes go `begin` → write → `commit-push` with exactly the paths the step wrote (`refs/team-docs.md § Writes`). Load `refs/team-docs.md`. Check `TEAM_DOCS_MODE` (default: `coordination`) — it controls which write operations run.
 12. **Task file follows the task `[coordination mode only]`.** When `TEAM_DOCS_PATH` is set and `TEAM_DOCS_MODE: coordination`, create/update the team task file at Stage 0. Write pending `locks.json` entries immediately with `status: planning` — do not defer the initial write to Stage 3 (Stage 3 upgrades `planning → locked`, it does not create them). Update on stage transitions. Archive at Stage 7. In `knowledge` mode, skip all of the above (no task files, no locks, no boards).
 13. **Decisions leave a trace `[both modes]`.** Any decision affecting other repos → create ADR in `<TEAM_DOCS_PATH>/ADRs/` + append row to `active-tasks/shared/README.md § Cross-repo Impacts`. In `coordination` mode, also write in team task file `## Decisions`.
@@ -342,7 +349,7 @@ The parent orchestrator must wait:
 2. Before Requirements: wait for required Clarification outputs if any trigger fires.
 3. Before Design: wait for approval of requirements (`fast`: per § FAST approval — Jira-inherited or one-line scope confirmation).
 4. Before Design: wait for approved or explicitly deferred ADR-lite when Stage 2.5 requires one.
-5. Before Implementation: wait for approved requirements, decision gate result, design doc and executable `implementation-plan.md` when the mode requires them (`fast` requires neither), Android memo if Android-specific, chosen single code owner with branch set, and — in `governed` — `plan_approval` from the Tech Lead (§ Governed plan approval).
+5. Before Implementation: wait for approved requirements, decision gate result, design doc and executable `implementation-plan.md` when the mode requires them (`fast` requires neither), Android memo if Android-specific, chosen single code owner with branch set, and — in `standard` / `governed` — `plan_approval` from the Dev / Tech Lead (§ Plan approval).
 6. **Gate E.5 — Test-first ready (before each task in Stage 4):** wait for failing test written + RED evidence recorded, or a recorded exemption from `refs/compliance-policy.md § TDD exemption table`. Per-task, not per-stage.
 7. Before Close: wait for runtime evidence, graph update if needed, spec-compliance ✅, Karpathy diff review ✅, Independent Reviewer verdict in `standard` / `governed` (or `pending_pr_review` recorded), acceptance coverage check, and Stage 7 finalization.
 
