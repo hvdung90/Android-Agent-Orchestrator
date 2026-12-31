@@ -23,6 +23,38 @@ including 1.5 and 2.5. A branch mismatch, detached HEAD, missing stage identity
 or incompatible stage number is reported for review. Existing approval,
 budget, evidence and ownership holds remain visible.
 
+## FAST sessions
+
+FAST has no plan file, so omit `--plan`. The planned checks come from the
+optional `fast_checks` field in the task's own `session.json`:
+
+```json
+"fast_checks": {
+  "search": {
+    "module": ":feature-search", "variant": "debug",
+    "expected": ["com.example.SearchTest#backKeepsQuery"],
+    "inputs": ["feature-search/src", "feature-search/build.gradle.kts"],
+    "record": null
+  }
+}
+```
+
+```bash
+python3 scripts/resume.py --repo /absolute/path/to/app --session path/to/session.json
+```
+
+Write the expectations before the first product-code edit and set `record` once
+`evidence.py run` has produced one. The whole change is reviewed as one task whose
+ID is the `task_id`, also used as TASK in `--candidate`. Its state follows the
+stage: pending before Stage 4, in progress during it, declared complete after it,
+and blocked whenever the stage is blocked. Legacy `micro` sessions are read as `fast`.
+
+The report shows the recorded `approval_source`, so an approval that still holds
+is not asked for again. It does not contact Jira: compare the recorded revision
+with the ticket before relying on it. A missing approval or source is a hold, and
+so is `fast_checks_not_recorded`, which leaves recovery manual. The expectations
+sit in a file the agent can edit, so they are weaker than a separately approved plan.
+
 ## Interrupted after a check ran
 
 If the session has a `check_records` pointer, the helper verifies that record

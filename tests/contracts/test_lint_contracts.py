@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(REPO, "scripts"))
 lint = __import__("lint-contracts")  # hyphenated module name
 
 COPIED = ("SKILL.md", "README.md", "QUICKSTART.md", "CHANGELOG.md",
-          "docs", "refs", "templates", "examples", "workflows")
+          "docs", "refs", "templates", "examples", "workflows", "scripts")
 
 
 class LintFixture(unittest.TestCase):

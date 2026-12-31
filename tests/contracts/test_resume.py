@@ -187,5 +187,125 @@ class ResumeTests(unittest.TestCase):
         self.assertEqual(before,{str(f):f.read_bytes() for f in self.repo.rglob('*') if f.is_file() and '.git' not in f.parts})
 
 
+class FastResumeTests(unittest.TestCase):
+    """FAST has no plan file: its checks live in session.json `fast_checks`."""
+
+    capture=ResumeTests.capture
+
+    def setUp(self):
+        ResumeTests.setUp(self)
+        self.session={'task_id':'FIX-7','stage_id':'4_implementation','stage_reached':4,'stage_status':'in_progress',
+                      'workflow_mode':'fast','requirements_approved':True,'approval_source':'jira:FIX-7@2026-12-31T08:00:00Z',
+                      'code_owner':'dev','branch':self.session['branch'],
+                      'fast_checks':{'search':{'module':':search','variant':'debug','expected':['Search#back'],
+                                               'inputs':['src'],'record':'evidence/A.json'}}}
+
+    def inspect(self,**kwargs):
+        return resume.inspect(self.repo,None,self.session,**kwargs)
+
+    def test_interrupted_after_check_is_recovered_without_a_plan(self):
+        self.capture()
+        original=copy.deepcopy(self.session)
+        r=self.inspect()
+        self.assertEqual([(t['id'],t['action'],t['passing_checks']) for t in r['tasks']],
+                         [('FIX-7','review_completion',['search'])])
+        self.assertEqual(r['reconciliation_holds'],[])
+        self.assertEqual(r['next_action'],'review_interrupted_task')
+        self.assertEqual(self.session,original)
+        self.assertFalse(r['full_stage_integrity_verified'])
+
+    def test_valid_approval_is_shown_not_asked_again(self):
+        r=self.inspect()
+        self.assertEqual(r['approval_source'],'jira:FIX-7@2026-12-31T08:00:00Z')
+        self.assertIn('jira:FIX-7@2026-12-31T08:00:00Z',resume.render(r))
+
+    def test_missing_approval_or_source_holds(self):
+        self.session['approval_source']=None
+        self.assertIn('approval_source_required',self.inspect()['reconciliation_holds'])
+        self.session.update(approval_source='human',requirements_approved=False)
+        self.assertIn('requirements_approval_required',self.inspect()['reconciliation_holds'])
+
+    def test_unsaved_pointer_uses_candidate_preview(self):
+        self.capture()
+        self.session['fast_checks']['search']['record']=None
+        self.assertEqual(self.inspect()['tasks'][0]['remaining_checks'],['search'])
+        r=self.inspect(candidates=[['FIX-7','search','evidence/A.json']])
+        self.assertEqual(r['tasks'][0]['action'],'review_completion')
+        self.assertIsNone(self.session['fast_checks']['search']['record'])
+
+    def test_changed_source_requires_rerun(self):
+        self.capture()
+        (self.repo/'src/new.kt').write_text('untracked')
+        r=self.inspect()
+        self.assertEqual((r['tasks'][0]['action'],r['tasks'][0]['passing_checks']),('rerun_checks',[]))
+
+    def test_later_stage_with_stale_evidence_holds(self):
+        self.capture()
+        self.session.update(stage_id='5_verify',stage_reached=5)
+        self.assertEqual(self.inspect()['tasks'][0]['action'],'retain_declared_completion')
+        (self.repo/'src/A.kt').write_text('changed')
+        r=self.inspect()
+        self.assertEqual(r['tasks'][0]['passing_checks'],[])
+        self.assertIn('completed_tasks_need_evidence_review',r['reconciliation_holds'])
+
+    def test_before_stage_4_is_pending(self):
+        self.session.update(stage_id='3_design',stage_reached=3)
+        self.session['fast_checks']['search'].pop('record')
+        task=self.inspect()['tasks'][0]
+        self.assertEqual((task['declared_status'],task['action']),('pending','follow_fast_workflow'))
+
+    def test_blocked_stage_is_not_cleared_by_a_passing_check(self):
+        self.capture()
+        self.session.update(stage_status='blocked',blocker='waiting PIC')
+        r=self.inspect()
+        self.assertEqual((r['tasks'][0]['action'],r['tasks'][0]['blocker']),('resolve_task_blocker','waiting PIC'))
+        self.assertIn('stage_blocked',r['reconciliation_holds'])
+        self.session['blocker']=None
+        self.assertEqual(self.inspect()['tasks'][0]['action'],'resolve_task_blocker')
+
+    def test_legacy_micro_session_is_read_as_fast(self):
+        self.capture()
+        self.session['workflow_mode']='micro'
+        r=self.inspect()
+        self.assertEqual((r['tasks'][0]['action'],r['reconciliation_holds']),('review_completion',[]))
+        self.assertEqual(self.session['workflow_mode'],'micro')
+
+    def test_unprintable_session_text_is_an_input_error(self):
+        path=self.repo/'session.json'
+        path.write_text(json.dumps({**self.session,'approval_source':'\ud800'}))
+        for form in ('json','markdown'):
+            r=subprocess.run([sys.executable,str(ROOT/'scripts/resume.py'),'--repo',str(self.repo),
+                              '--session',str(path),'--format',form],text=True,capture_output=True)
+            self.assertEqual((r.returncode,r.stdout),(2,''),r.stderr)
+            self.assertNotIn('Traceback',r.stderr)
+
+    def test_session_without_checks_is_reported_not_guessed(self):
+        del self.session['fast_checks']
+        r=self.inspect()
+        self.assertEqual(r['tasks'],[])
+        self.assertIn('fast_checks_not_recorded',r['reconciliation_holds'])
+
+    def test_malformed_checks_rejected(self):
+        good=self.session['fast_checks']['search']
+        for bad in ([],{},{'search':None},{'search':{**good,'expected':['NoHash']}},{'search':{**good,'inputs':[]}},
+                    {'search':{**good,'record':7}},{'search':{**good,'module':''}}):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                self.session['fast_checks']=bad
+                self.inspect()
+
+    def test_cli_plan_is_optional_only_for_fast(self):
+        self.capture()
+        path=self.repo/'session.json'
+        path.write_text(json.dumps(self.session))
+        command=[sys.executable,str(ROOT/'scripts/resume.py'),'--repo',str(self.repo),'--session',str(path)]
+        r=subprocess.run(command+['--format','json'],text=True,capture_output=True)
+        self.assertEqual(r.returncode,0,r.stderr)
+        self.assertEqual(json.loads(r.stdout)['tasks'][0]['id'],'FIX-7')
+        path.write_text(json.dumps({**self.session,'workflow_mode':'standard'}))
+        r=subprocess.run(command,text=True,capture_output=True)
+        self.assertEqual(r.returncode,2)
+        self.assertIn('--plan',r.stderr)
+
+
 if __name__=='__main__':
     unittest.main()

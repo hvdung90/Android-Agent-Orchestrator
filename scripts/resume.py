@@ -42,12 +42,74 @@ def git_context(repo):
             "untracked": untracked.decode("utf-8", "replace").rstrip("\0").split("\0") if untracked else []}
 
 
+FAST_MODES = ("fast", "micro")  # legacy `micro` sessions are read as `fast` (ADR-0001)
+
+
+def fast_graph(session, stages):
+    """Express FAST's single TDD task as a one-task graph, in memory only.
+
+    FAST has no plan file, so the expectations come from the session's own
+    `fast_checks`. Returns (None, session) when none were recorded.
+    """
+    checks = session.get("fast_checks")
+    if checks is None:
+        return None, session
+    if not isinstance(checks, dict) or not checks:
+        raise ValueError("fast_checks must map check IDs to bindings")
+    bindings, records = {}, {}
+    for name, check in checks.items():
+        if not isinstance(check, dict):
+            raise ValueError(f"fast_checks.{name}: expected object")
+        record = check.get("record")
+        if record is not None and not task_graph.nonempty(record):
+            raise ValueError(f"fast_checks.{name}: record must be a path or null")
+        bindings[name] = {k: v for k, v in check.items() if k != "record"}
+        if record is not None:
+            records[name] = record
+    task_id = session.get("task_id")
+    if not task_graph.nonempty(task_id):
+        raise ValueError("task_id is required to review fast_checks")
+    plan = {"schema": task_graph.SCHEMA, "tasks": [
+        {"id": task_id, "ac": "session.json requirements", "blocked_by": [],
+         "checks": list(checks), "verification": bindings}]}
+    task_graph.validate(plan)
+    reached, coding = session.get("stage_reached"), stages["4_implementation"]
+    known = type(reached) in (int, float)
+    done = known and (reached > coding or (reached == coding and session.get("stage_status") == "complete"))
+    entry = {"status": "complete" if done else "in_progress" if known and reached == coding else "pending",
+             "check_records": records}
+    if session.get("stage_status") == "blocked":
+        blocker = session.get("blocker")
+        entry.update(status="blocked", reason=blocker if task_graph.nonempty(blocker) else "stage blocked")
+    elif done:
+        entry["evidence_refs"] = sorted(set(records.values())) or ["not recorded"]
+    # Write access has no FAST field; the report always asks to check the writer.
+    state = {"plan_digest": task_graph.digest(plan), "write_access": "clear", "tasks": {task_id: entry}}
+    return plan, {**session, "workflow_mode": "fast", "task_graph": state}
+
+
+def fast_holds(session):
+    holds = []
+    if session.get("fast_checks") is None:
+        holds.append("fast_checks_not_recorded")
+    if session.get("requirements_approved") is not True:
+        holds.append("requirements_approval_required")
+    if not task_graph.nonempty(session.get("approval_source")):
+        holds.append("approval_source_required")
+    return holds
+
+
 def inspect(repo, plan, session, *, artifacts=None, candidates=None):
     repo = Path(repo).resolve()
     if not isinstance(session, dict):
         raise ValueError("session must be an object")
-    task_graph.advise(plan, session)
-    preview = copy.deepcopy(session)
+    stages = stage_numbers()
+    fast = plan is None and session.get("workflow_mode") in FAST_MODES
+    reviewed = session
+    if fast:
+        plan, reviewed = fast_graph(session, stages)
+    task_graph.advise(plan, reviewed)
+    preview = copy.deepcopy(reviewed)
     state = preview.get("task_graph")
     candidate_bindings = []
     seen = set()
@@ -81,7 +143,6 @@ def inspect(repo, plan, session, *, artifacts=None, candidates=None):
     if not task_graph.nonempty(session.get("task_id")):
         holds.append("task_id_required")
     stage_id, reached = session.get("stage_id"), session.get("stage_reached")
-    stages = stage_numbers()
     if stage_id is None:
         holds.append("legacy_stage_requires_review")
     elif not isinstance(stage_id, str) or stage_id not in stages:
@@ -103,9 +164,13 @@ def inspect(repo, plan, session, *, artifacts=None, candidates=None):
         artifact_rows.append({"path": path, "exists": exists})
     if any(not x["exists"] for x in artifact_rows):
         holds.append("required_artifacts_missing")
+    if fast:
+        holds.extend(fast_holds(session))
     # A single recorded in-progress writer is the interrupted context to review.
     # It is never assumed released. Other policy holds must remain visible.
     for reason in review["advice"]["hold_reasons"]:
+        if fast and reason == "fast_uses_single_task":
+            continue  # expected: FAST is reviewed here, never scheduled as a graph
         if reason not in ("active_writer", "no_ready_tasks") and reason not in holds:
             holds.append(reason)
     progress = state.get("tasks", {}) if isinstance(state, dict) else {}
@@ -135,7 +200,7 @@ def inspect(repo, plan, session, *, artifacts=None, candidates=None):
         elif any(x["status"] in ("FAIL", "BLOCKED") for x in rows):
             action = "collect_or_diagnose_evidence"
         else:
-            action = "follow_plan"
+            action = "follow_fast_workflow" if fast else "follow_plan"
         tasks.append({"id": task["id"], "ac": task["ac"], "declared_status": declared,
                       "action": action, "passing_checks": passing, "remaining_checks": remaining,
                       "blocker": entry.get("reason"), "blocked_by": task["blocked_by"]})
@@ -146,6 +211,7 @@ def inspect(repo, plan, session, *, artifacts=None, candidates=None):
             "observed_at": datetime.now(timezone.utc).isoformat(), "task_id": session.get("task_id"),
             "stage_id": stage_id, "stage_reached": reached, "stage_status": session.get("stage_status"),
             "declared_branch": session.get("branch"), "code_owner": session.get("code_owner"),
+            "workflow_mode": session.get("workflow_mode"), "approval_source": session.get("approval_source"),
             "assignee": session.get("assignee"), "session_blocker": session.get("blocker"),
             "declared_resume_entry_point": session.get("resume_entry_point"),
             "git": git, "artifacts": artifact_rows, "full_stage_integrity_verified": False,
@@ -164,6 +230,7 @@ def render(result):
              "Recorded branch — " + cell(result["declared_branch"] or "not recorded"), "",
              "Recorded code owner — " + cell(result["code_owner"] or "not recorded"), "",
              "Recorded assignee — " + cell(result["assignee"] or "not recorded"), "",
+             "Recorded approval source — " + cell(result["approval_source"] or "not recorded"), "",
              "Session blocker — " + cell(result["session_blocker"] or "none recorded"), "",
              "Next review action — " + cell(result["next_action"]), "",
              "This is a partial check. The full stage integrity review in refs/stage-contracts.md is still required.", "",
@@ -200,21 +267,25 @@ def render(result):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True)
-    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--plan", type=Path, help="implementation plan; omit only for a fast session")
     parser.add_argument("--session", type=Path, required=True)
     parser.add_argument("--artifact", action="append", default=[])
     parser.add_argument("--candidate", nargs=3, action="append", metavar=("TASK", "CHECK", "RECORD"), default=[])
     parser.add_argument("--format", choices=("json", "markdown"), default="markdown")
     args = parser.parse_args(argv)
     try:
-        result = inspect(args.repo, task_graph.read_plan(args.plan),
-                         json.loads(args.session.read_text(encoding="utf-8")),
+        session = json.loads(args.session.read_text(encoding="utf-8"))
+        if args.plan is None and not (isinstance(session, dict) and session.get("workflow_mode") in FAST_MODES):
+            raise ValueError("--plan is required unless the session workflow_mode is fast")
+        result = inspect(args.repo, task_graph.read_plan(args.plan) if args.plan else None, session,
                          artifacts=args.artifact, candidates=args.candidate)
+        output = (json.dumps(result, ensure_ascii=False, indent=2) + "\n" if args.format == "json"
+                  else render(result))
+        output.encode("utf-8")  # lone surrogates in session text are bad input, not a crash
     except (OSError, ValueError) as exc:
         print(json.dumps({"error": str(exc)}), file=sys.stderr)
         return 2
-    print(json.dumps(result, ensure_ascii=False, indent=2) if args.format == "json" else render(result),
-          end="\n" if args.format == "json" else "")
+    print(output, end="")
     return 0  # a review report was produced, never permission to resume
 
 

@@ -7,6 +7,10 @@
   contracts now exempt `fast` from the plan, handoff and separate closure
   sections that `SKILL.md` and `workflows/fast.md` already drop. The Stage 4
   interrupt handoff still applies in every mode.
+- **`scripts/resume.py` reviews `fast` sessions.** `--plan` may be omitted for
+  `fast`; expectations come from the optional `session.json.fast_checks`. The
+  report shows the recorded approval source. Sessions without the field report
+  `fast_checks_not_recorded` and keep manual recovery.
 - **`standard` records the Dev's plan approval.** `plan_approval` is now required
   before Stage 4 in `standard` (the Dev, once) as well as `governed` (Tech Lead),
   with a Jira comment or PR link, as team workflow v0.4 requires for tier M.

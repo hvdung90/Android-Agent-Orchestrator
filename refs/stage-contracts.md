@@ -23,7 +23,8 @@ Each stage defines a typed contract: what it requires as input, what it must pro
 
 **Optional interrupted-task review:** after a session is explicitly selected,
 `scripts/resume.py` can produce a read-only handoff review using the graph,
-planned local evidence and current Git context. It compares stage ID/number
+planned local evidence and current Git context (`fast`: the session's optional
+`fast_checks`, no plan). It compares stage ID/number
 with the table below and checks only artifact paths explicitly supplied.
 Its `full_stage_integrity_verified` is always false. The mandatory integrity
 reconciliation above remains required. Candidate record pointers supplied

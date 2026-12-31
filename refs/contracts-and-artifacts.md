@@ -1118,6 +1118,13 @@ Attach the verified result to `execution.md` and the PR/QC draft, keeping any
 remaining checks and evidence degradation visible. No session or gate state
 is updated automatically. Legacy records and workflows remain unchanged.
 
+**FAST bindings.** `fast` has no plan file, so the optional `fast_checks` field
+of `session.json` holds them, keyed by check ID. Each entry has `module`,
+`variant`, exact `expected` testcase IDs, `inputs`, and `record` (repo-relative
+path, null until captured). Write the expectations before the first product-code
+edit; only `record` changes afterwards. `scripts/resume.py` reads them when
+`--plan` is omitted. Example and limits: `docs/resume-review.md`.
+
 `scripts/android_verify.py` can supply a connected Android check through this
 runner. The optional `attachment_hashes` record field maps repo-relative context
 artifact paths to SHA-256 values. Missing/changed required attachments prevent
@@ -1366,6 +1373,7 @@ In-progress task state — allows resume after an interruption.
   "follow_up_watchlist": [],
   "blocker": "null | <human-readable reason>",
   "partial_outputs": [],
+  "fast_checks": null,  // fast mode only, optional: planned local JUnit checks so resume.py can review the task without a plan file — § Optional local JUnit evidence
   "context": null,  // fast mode only: holds sparse context-pack content (same fields as context-pack.json, sparse rules apply); null otherwise. Legacy sessions with workflow_mode "micro" are read as "fast".
   "telemetry": {    // running counters for § retro-log.jsonl; paths and counts only, never content
     "policy_reads": [],       // {path, section|null} each time a skill-pack file or section is opened

@@ -601,6 +601,8 @@ def check_evidence_contract(root: str) -> Iterable[Finding]:
         ("SKILL.md", "scripts/resume.py"),
         ("refs/stage-contracts.md", "full_stage_integrity_verified"),
         ("refs/contracts-and-artifacts.md", "scripts/resume.py"),
+        ("workflows/fast.md", "fast_checks"),
+        ("refs/contracts-and-artifacts.md", '"fast_checks"'),
         ("SKILL.md", "scripts/android_verify.py"),
         ("refs/android-cli-compatibility.md", "scripts/android_verify.py"),
         ("refs/contracts-and-artifacts.md", "attachment_hashes"),
