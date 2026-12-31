@@ -10,6 +10,7 @@ import re
 import sys
 
 SCHEMA = "aao-task-graph/1"
+DEFAULT_FIX_ROUNDS = 2  # team workflow: same failure, at most two failed fixes, then the Dev decides
 
 
 class GraphError(ValueError):
@@ -112,11 +113,39 @@ def read_plan(path):
     return result
 
 
+def fix_limit(session):
+    """Rounds allowed per symptom, and whether a raise lacks a human decision."""
+    limit = session.get("fix_round_limit")
+    limit = DEFAULT_FIX_ROUNDS if limit is None else limit
+    if type(limit) is not int or limit < 1:
+        raise GraphError("fix_round_limit: expected positive integer")
+    source = session.get("fix_round_limit_source")
+    human = isinstance(source, str) and source.startswith("human:") and bool(source[len("human:"):].strip())
+    if limit > DEFAULT_FIX_ROUNDS and not human:
+        return DEFAULT_FIX_ROUNDS, True
+    return limit, False
+
+
+def fix_holds(session):
+    limit, unsourced = fix_limit(session)
+    rounds = session.get("failed_fix_rounds")
+    rounds = {} if rounds is None else rounds
+    if not isinstance(rounds, dict) or not all(
+            nonempty(k) and type(v) is int and v >= 0 for k, v in rounds.items()):
+        raise GraphError("failed_fix_rounds: expected symptom names mapped to nonnegative integers")
+    holds = ["fix_round_limit_source_required"] if unsourced else []
+    if any(v >= limit for v in rounds.values()):
+        holds.append("fix_limit_reached")
+    return holds
+
+
 def advise(plan, session):
     result = {"schema": "aao-task-advice/1", "advisory_only": True,
               "evidence_verified": False, "decision": "hold", "suggested_task": None,
               "ready": [], "active": [], "waiting": {}, "recheck_required": [],
               "hold_reasons": []}
+    if isinstance(session, dict):
+        result["hold_reasons"].extend(fix_holds(session))
     if plan is None:
         result["decision"] = "legacy_checklist"
         return result
@@ -158,6 +187,12 @@ def advise(plan, session):
     limit = state.get("retry_limit")
     if limit is not None and (type(limit) is not int or limit < 1):
         raise GraphError("retry_limit: expected positive integer")
+    # The graph may only tighten the limit; raising it needs a human decision.
+    allowed = fix_limit(session)[0]
+    limit = allowed if limit is None else min(limit, allowed)
+    if "fix_limit_reached" not in holds and any(
+            v >= limit for v in (session.get("failed_fix_rounds") or {}).values()):
+        holds.append("fix_limit_reached")
     progress = state.get("tasks", {})
     ids = {t["id"] for t in tasks}
     if not isinstance(progress, dict) or set(progress) - ids:
@@ -193,8 +228,10 @@ def advise(plan, session):
         reasons = ["dependency:" + x for x in task["blocked_by"] if x not in effective]
         if item["status"] == "blocked":
             reasons.append("task_blocked")
-        if limit is not None and item.get("failed_fix_rounds", 0) >= limit:
+        if item.get("failed_fix_rounds", 0) >= limit:
             reasons.append("retry_limit_reached")
+            if item["status"] == "in_progress" and "fix_limit_reached" not in holds:
+                holds.append("fix_limit_reached")
         if reasons:
             result["waiting"][name] = reasons
         elif item["status"] != "in_progress":

@@ -7,23 +7,13 @@ import copy
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-import re
 import subprocess
 import sys
 
 import delivery
 import evidence
+import fast_session
 import task_graph
-
-
-def stage_numbers():
-    """Use the canonical table, including stage suffixes, without duplicating it."""
-    path = Path(__file__).resolve().parents[1] / "refs/stage-contracts.md"
-    text = path.read_text(encoding="utf-8")
-    rows = re.findall(r"^\|\s*\d+\s*\|\s*`([^`]+)`\s*\|\s*(-?\d+(?:\.\d+)?)\s*\|", text, re.M)
-    if not rows or len({name for name, _ in rows}) != len(rows):
-        raise ValueError("canonical stage table is missing or invalid")
-    return {name: float(number) for name, number in rows}
 
 
 def git_context(repo):
@@ -42,72 +32,15 @@ def git_context(repo):
             "untracked": untracked.decode("utf-8", "replace").rstrip("\0").split("\0") if untracked else []}
 
 
-FAST_MODES = ("fast", "micro")  # legacy `micro` sessions are read as `fast` (ADR-0001)
-
-
-def fast_graph(session, stages):
-    """Express FAST's single TDD task as a one-task graph, in memory only.
-
-    FAST has no plan file, so the expectations come from the session's own
-    `fast_checks`. Returns (None, session) when none were recorded.
-    """
-    checks = session.get("fast_checks")
-    if checks is None:
-        return None, session
-    if not isinstance(checks, dict) or not checks:
-        raise ValueError("fast_checks must map check IDs to bindings")
-    bindings, records = {}, {}
-    for name, check in checks.items():
-        if not isinstance(check, dict):
-            raise ValueError(f"fast_checks.{name}: expected object")
-        record = check.get("record")
-        if record is not None and not task_graph.nonempty(record):
-            raise ValueError(f"fast_checks.{name}: record must be a path or null")
-        bindings[name] = {k: v for k, v in check.items() if k != "record"}
-        if record is not None:
-            records[name] = record
-    task_id = session.get("task_id")
-    if not task_graph.nonempty(task_id):
-        raise ValueError("task_id is required to review fast_checks")
-    plan = {"schema": task_graph.SCHEMA, "tasks": [
-        {"id": task_id, "ac": "session.json requirements", "blocked_by": [],
-         "checks": list(checks), "verification": bindings}]}
-    task_graph.validate(plan)
-    reached, coding = session.get("stage_reached"), stages["4_implementation"]
-    known = type(reached) in (int, float)
-    done = known and (reached > coding or (reached == coding and session.get("stage_status") == "complete"))
-    entry = {"status": "complete" if done else "in_progress" if known and reached == coding else "pending",
-             "check_records": records}
-    if session.get("stage_status") == "blocked":
-        blocker = session.get("blocker")
-        entry.update(status="blocked", reason=blocker if task_graph.nonempty(blocker) else "stage blocked")
-    elif done:
-        entry["evidence_refs"] = sorted(set(records.values())) or ["not recorded"]
-    # Write access has no FAST field; the report always asks to check the writer.
-    state = {"plan_digest": task_graph.digest(plan), "write_access": "clear", "tasks": {task_id: entry}}
-    return plan, {**session, "workflow_mode": "fast", "task_graph": state}
-
-
-def fast_holds(session):
-    holds = []
-    if session.get("fast_checks") is None:
-        holds.append("fast_checks_not_recorded")
-    if session.get("requirements_approved") is not True:
-        holds.append("requirements_approval_required")
-    if not task_graph.nonempty(session.get("approval_source")):
-        holds.append("approval_source_required")
-    return holds
-
-
 def inspect(repo, plan, session, *, artifacts=None, candidates=None):
     repo = Path(repo).resolve()
     if not isinstance(session, dict):
         raise ValueError("session must be an object")
-    stages = stage_numbers()
-    fast = plan is None and session.get("workflow_mode") in FAST_MODES
+    stages = fast_session.stage_numbers()
+    fast = plan is None and fast_session.is_fast(session)
     reviewed = session
     if fast:
-        plan, reviewed = fast_graph(session, stages)
+        plan, reviewed = fast_session.fast_graph(session, stages)
     task_graph.advise(plan, reviewed)
     preview = copy.deepcopy(reviewed)
     state = preview.get("task_graph")
@@ -165,7 +98,7 @@ def inspect(repo, plan, session, *, artifacts=None, candidates=None):
     if any(not x["exists"] for x in artifact_rows):
         holds.append("required_artifacts_missing")
     if fast:
-        holds.extend(fast_holds(session))
+        holds.extend(fast_session.fast_holds(session))
     # A single recorded in-progress writer is the interrupted context to review.
     # It is never assumed released. Other policy holds must remain visible.
     for reason in review["advice"]["hold_reasons"]:
@@ -173,9 +106,15 @@ def inspect(repo, plan, session, *, artifacts=None, candidates=None):
             continue  # expected: FAST is reviewed here, never scheduled as a graph
         if reason not in ("active_writer", "no_ready_tasks") and reason not in holds:
             holds.append(reason)
+    if "fix_limit_reached" not in holds and any(
+            "retry_limit_reached" in reasons for reasons in review["advice"]["waiting"].values()):
+        holds.append("fix_limit_reached")
     progress = state.get("tasks", {}) if isinstance(state, dict) else {}
     if not isinstance(progress, dict):
         progress = {}
+    rounds = {**(session.get("failed_fix_rounds") or {}),
+              **{f"task {name}": entry["failed_fix_rounds"] for name, entry in progress.items()
+                 if isinstance(entry, dict) and entry.get("failed_fix_rounds")}}
     tasks = []
     for task in plan["tasks"] if plan else []:
         rows = [x for x in review["checks"] if x["task"] == task["id"]]
@@ -204,7 +143,8 @@ def inspect(repo, plan, session, *, artifacts=None, candidates=None):
         tasks.append({"id": task["id"], "ac": task["ac"], "declared_status": declared,
                       "action": action, "passing_checks": passing, "remaining_checks": remaining,
                       "blocker": entry.get("reason"), "blocked_by": task["blocked_by"]})
-    next_action = ("reconcile_context" if holds else "review_interrupted_task"
+    next_action = ("dev_decision_required" if "fix_limit_reached" in holds
+                   else "reconcile_context" if holds else "review_interrupted_task"
                    if any(t["action"] in ("review_completion", "review_unrecorded_progress") for t in tasks)
                    else "review_stage_integrity")
     return {"schema": "aao-resume-review/1", "advisory_only": True,
@@ -212,6 +152,7 @@ def inspect(repo, plan, session, *, artifacts=None, candidates=None):
             "stage_id": stage_id, "stage_reached": reached, "stage_status": session.get("stage_status"),
             "declared_branch": session.get("branch"), "code_owner": session.get("code_owner"),
             "workflow_mode": session.get("workflow_mode"), "approval_source": session.get("approval_source"),
+            "failed_fix_rounds": rounds,
             "assignee": session.get("assignee"), "session_blocker": session.get("blocker"),
             "declared_resume_entry_point": session.get("resume_entry_point"),
             "git": git, "artifacts": artifact_rows, "full_stage_integrity_verified": False,
@@ -231,6 +172,8 @@ def render(result):
              "Recorded code owner — " + cell(result["code_owner"] or "not recorded"), "",
              "Recorded assignee — " + cell(result["assignee"] or "not recorded"), "",
              "Recorded approval source — " + cell(result["approval_source"] or "not recorded"), "",
+             "Failed fix rounds — " + cell(", ".join(f"{k}: {v}" for k, v in result["failed_fix_rounds"].items())
+                                           or "none recorded"), "",
              "Session blocker — " + cell(result["session_blocker"] or "none recorded"), "",
              "Next review action — " + cell(result["next_action"]), "",
              "This is a partial check. The full stage integrity review in refs/stage-contracts.md is still required.", "",
@@ -275,7 +218,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         session = json.loads(args.session.read_text(encoding="utf-8"))
-        if args.plan is None and not (isinstance(session, dict) and session.get("workflow_mode") in FAST_MODES):
+        if args.plan is None and not fast_session.is_fast(session):
             raise ValueError("--plan is required unless the session workflow_mode is fast")
         result = inspect(args.repo, task_graph.read_plan(args.plan) if args.plan else None, session,
                          artifacts=args.artifact, candidates=args.candidate)

@@ -80,8 +80,9 @@ Set `code_owner`, `assignee`, `branch`, `commit_policy` in `session.json` (defau
 2. Write the minimum code to pass; save `green-<task_id>.txt`; run the module's tests.
 3. The diff fits a `build-only` or `resource-presentation` row exactly → AUTO-SKIP RED/GREEN, log it, collect that row's replacement evidence. Any other row (`ui-pixel-tweak`, `manifest-config`, …) → ask the human first. Rows and scope rules: `refs/compliance-policy.md § TDD exemption table`.
 4. No unrelated refactors or dependencies.
+5. Same failure after 2 failed fix rounds → stop and ask the Dev. Count each round in `session.json.failed_fix_rounds` (`refs/stage-contracts.md § Fix-round limit`).
 
-Optional: when the test is captured with `scripts/evidence.py`, record it in `session.json.fast_checks` before the first edit (`docs/resume-review.md § FAST sessions`), so an interrupted task resumes from the evidence instead of rerunning or asking again.
+Optional: when the test is captured with `scripts/evidence.py`, record it in `session.json.fast_checks` before the first edit (`docs/resume-review.md § FAST sessions`), so an interrupted task resumes from the evidence instead of rerunning or asking again, and `scripts/delivery.py` can draft the PR handoff.
 
 If interrupted, write `handoff.md` and the interrupt state before stopping.
 

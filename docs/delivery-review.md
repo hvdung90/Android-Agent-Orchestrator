@@ -61,6 +61,21 @@ per-check results programmatically. Exit 0 means that a report was produced,
 including a report that holds work. Exit 2 means invalid input. For a per-check
 PASS exit code use `evidence.py verify` instead.
 
+## FAST sessions
+
+Omit `--plan`. The checks come from `session.json.fast_checks`
+([format](resume-review.md#fast-sessions)); add an optional `ac` label to each
+check so the draft maps it to the ticket's AC.
+
+```bash
+python3 scripts/delivery.py --repo /absolute/path/to/app --session path/to/session.json
+```
+
+The draft lists **Holds before handoff** instead of next-task advice, for example
+`implementation_not_complete`, `approval_source_required`, `fix_limit_reached`, or
+`completed_tasks_need_evidence_review` when evidence is stale, failed or missing.
+"None found" covers only these checks. It is not merge readiness.
+
 ## Decisions
 
 | Situation | Behavior |

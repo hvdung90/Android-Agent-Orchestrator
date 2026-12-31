@@ -11,10 +11,35 @@ import re
 import sys
 
 import evidence
+import fast_session
 import task_graph
 
 
+def inspect_fast(session, repo):
+    """Review a FAST session's own checks. Its holds replace graph task advice."""
+    stages = fast_session.stage_numbers()
+    plan, reviewed = fast_session.fast_graph(session, stages)
+    result = inspect_plan(plan, reviewed, repo)
+    for row in result["checks"]:
+        row["ac"] = fast_session.ac_label(session, row["check"])
+    holds = fast_session.fast_holds(session)
+    if session.get("stage_status") == "blocked":
+        holds.append("stage_blocked")
+    if not fast_session.implementation_complete(session, stages):
+        holds.append("implementation_not_complete")
+    ignored = ("fast_uses_single_task", "active_writer", "no_ready_tasks", *holds)
+    holds += [x for x in result["advice"]["hold_reasons"] if x not in ignored]
+    return {**result, "workflow_mode": "fast", "approval_source": session.get("approval_source"),
+            "handoff_holds": holds}
+
+
 def inspect(plan, session, repo):
+    if plan is None and fast_session.is_fast(session):
+        return inspect_fast(session, repo)
+    return inspect_plan(plan, session, repo)
+
+
+def inspect_plan(plan, session, repo):
     # Validate session with the same contract before consulting external records.
     original = task_graph.advise(plan, session)
     result = {"schema": "aao-delivery-review/1", "advisory_only": True,
@@ -113,6 +138,8 @@ def render(review):
     if not review["checks"]:
         lines += ["", "No planned local evidence bindings. Follow the existing checklist and manual evidence review."]
     advice = review["advice"]
+    if review.get("workflow_mode") == "fast":
+        return render_end(review, lines + render_fast(review))
     lines += ["", "## Next task advice", "", "Decision — " + cell(advice["decision"])]
     if advice["suggested_task"]:
         lines += ["", "Suggested task — " + cell(advice["suggested_task"])]
@@ -120,6 +147,17 @@ def render(review):
         lines += ["", "Reasons to wait — " + cell(", ".join(advice["hold_reasons"]))]
     if advice["recheck_required"]:
         lines += ["", "Recheck tasks — " + cell(", ".join(advice["recheck_required"]))]
+    return render_end(review, lines)
+
+
+def render_fast(review):
+    lines = ["", "Approval source — " + cell(review["approval_source"] or "not recorded") + " (declared)", "",
+             "## Holds before handoff", ""]
+    lines += ["- " + cell(x) for x in review["handoff_holds"]]
+    return lines if review["handoff_holds"] else lines + ["None found within this partial check."]
+
+
+def render_end(review, lines):
     independent = review["independent_review"]
     status = independent.get("status", "not recorded") if isinstance(independent, dict) else "not recorded"
     lines += ["", "## Review and QC still owed", "", "Independent review — " + cell(status) + " (declared)", "",
@@ -134,16 +172,21 @@ def render(review):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True)
-    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--plan", type=Path, help="implementation plan; omit only for a fast session")
     parser.add_argument("--session", type=Path, required=True)
     parser.add_argument("--format", choices=("json", "markdown"), default="markdown")
     args = parser.parse_args(argv)
     try:
-        result = inspect(task_graph.read_plan(args.plan), json.loads(args.session.read_text(encoding="utf-8")), args.repo)
+        session = json.loads(args.session.read_text(encoding="utf-8"))
+        if args.plan is None and not fast_session.is_fast(session):
+            raise ValueError("--plan is required unless the session workflow_mode is fast")
+        result = inspect(task_graph.read_plan(args.plan) if args.plan else None, session, args.repo)
+        output = json.dumps(result, ensure_ascii=False, indent=2) + "\n" if args.format == "json" else render(result)
+        output.encode("utf-8")  # lone surrogates in session text are bad input, not a crash
     except (OSError, ValueError) as exc:
         print(json.dumps({"error": str(exc)}), file=sys.stderr)
         return 2
-    print(json.dumps(result, ensure_ascii=False, indent=2) if args.format == "json" else render(result), end="\n" if args.format == "json" else "")
+    print(output, end="")
     return 0  # draft generated, never a verification or merge exit code
 
 

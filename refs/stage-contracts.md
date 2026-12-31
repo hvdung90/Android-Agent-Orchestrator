@@ -454,6 +454,7 @@ guard_conditions:
   - Karpathy guidelines applied to every code change
   - screenshot_before captured BEFORE first code change (if change_type includes ui_change)
   - Gate E.5 enforced per task: RED evidence must exist before any product code for that task, unless a row of refs/compliance-policy.md § TDD exemption table applies (recorded in skip-log.json with its replacement evidence)
+  - Fix-round limit (below) not reached for any open symptom
 
 output_produces:
   - product code changes (owned by code_owner)
@@ -486,6 +487,25 @@ state_on_interrupt:
 
 resume_entry_point: "read implementation-plan.md for task list (fast: one TDD task, id = task_id); read handoff.md for last completed task; continue from next incomplete task; Gate E.5 still applies to remaining tasks"
 ```
+
+#### Fix-round limit
+
+Applies in every mode, in Stages 4–6. The same failure gets at most **2 failed
+fix rounds**; then the Dev takes over or changes the approach.
+
+- One round = a code fix followed by a real run of the reproduction test that
+  still fails for the same symptom. Environment, device, network and build-tool
+  failures are not rounds; report them as BLOCKED.
+- After each failed round, update `session.json.failed_fix_rounds` under a short
+  stable symptom name before trying again. A resumed session continues the count.
+  Renaming a symptom does not reset it. Remove the entry once its test passes.
+- At the limit: stop editing, set `blocker`, and report what was tried, the
+  evidence paths and the current hypothesis. Do not start a third round.
+- More rounds need the Dev's decision: raise `fix_round_limit` and record it as
+  `fix_round_limit_source: "human: <decision and where it was given>"`.
+
+The helpers report `fix_limit_reached` from these declared counts. They cannot
+detect a round that was never recorded.
 
 ---
 
