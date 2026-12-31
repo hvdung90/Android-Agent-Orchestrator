@@ -1332,6 +1332,7 @@ In-progress task state — allows resume after an interruption.
   "stage_id": "0_intake | 1_discovery | 1.5_clarification | 2_requirements | 2.5_decision_gate | 3_design | 4_implementation | 5_verify | 6_qa_gate | 7_docs_decision_finalization",
   "stage_reached": 0,   // must match stage_id per refs/stage-contracts.md § Stage order (1.5 and 2.5 included)
   "stage_status": "complete | in_progress | blocked",
+  "run_mode": "dev | auto",  // absent = dev; auto only when scripts/auto_run.py mode says so — SKILL.md § Run mode
   "source_mode": "A | B | C",
   "task_brief": "<the user's task message as given at Stage 0 — the only source in Mode C>",
   "brief_usable": true,
@@ -1352,7 +1353,7 @@ In-progress task state — allows resume after an interruption.
   "handoff_to": "dev-name | null",
   "branch": "feature/ANDROID-42-login | null",
   "commit_policy": "no_commit | per_task | single_commit",  // default no_commit (the Dev commits); per_task / single_commit only on the Dev's explicit request for this task, local commits only — see § Commit policy
-  "commit_policy_source": "default | human: <quote>",
+  "commit_policy_source": "default | human: <quote> | autonomous_policy",
   "pr_url": "https://github.com/org/repo/pull/123 | null",
   "requirements_approved": false,
   "independent_review": null,   // standard/governed: { "status": "done | pending_pr_review", "reviewer": "subagent | pr_reviewer", "verdict": "NO_BLOCKING_FINDINGS | CHANGES_REQUIRED | INCOMPLETE", "head_revision": "<sha>" }; fast: { "status": "not_required" }
@@ -1377,6 +1378,8 @@ In-progress task state — allows resume after an interruption.
   "failed_fix_rounds": {},  // every mode: {"<symptom>": count} for symptoms still failing — refs/stage-contracts.md § Fix-round limit
   "fix_round_limit": null,  // null = 2; a higher value needs fix_round_limit_source
   "fix_round_limit_source": null,  // "human: <decision and where it was given>"
+  "questions": [],  // written by scripts/auto_run.py ask / sent / answer; at most one has status "open"
+  "run_history": [],  // written by scripts/auto_run.py take-over
   "context": null,  // fast mode only: holds sparse context-pack content (same fields as context-pack.json, sparse rules apply); null otherwise. Legacy sessions with workflow_mode "micro" are read as "fast".
   "telemetry": {    // running counters for § retro-log.jsonl; paths and counts only, never content
     "policy_reads": [],       // {path, section|null} each time a skill-pack file or section is opened
@@ -1404,7 +1407,9 @@ The Dev owns commits (Mobile AI Delivery Workflow v0.4, ADR-0002). `commit_polic
 | `per_task` | The agent, locally | Only when the Dev asks for it in this task (`commit_policy_source: "human: <quote>"`). One local commit per completed TDD task. |
 | `single_commit` | The agent, locally | Only when the Dev asks for it in this task. One local commit at the end of Stage 6. |
 
-Never derived from `workflow_mode`. Under every value the agent never pushes, merges, rebases shared branches or releases the product repo. Refactor safety under `no_commit`: GREEN evidence is recorded before a refactor step, and `git diff > evidence/checkpoint-<task>.patch` (read-only) is the rollback point.
+In `run_mode: auto` the agent uses `single_commit` with `commit_policy_source: "autonomous_policy"` and publishes only through `scripts/auto_run.py push` (`SKILL.md § Run mode`).
+
+Never derived from `workflow_mode`. In `run_mode: dev`, under every value, the agent never pushes, merges, rebases shared branches or releases the product repo. Refactor safety under `no_commit`: GREEN evidence is recorded before a refactor step, and `git diff > evidence/checkpoint-<task>.patch` (read-only) is the rollback point.
 
 ### `skip-log.json`
 

@@ -169,6 +169,7 @@ The agent **never** writes a token value into the file and never reads one out o
 - **Never open `.agent-auth.yaml`** with Read, `cat`, `head`, `grep`, `sed`, an editor, or a script of your own. Use `agent_auth.py status` / `exec` only.
 - **Never put a token value in a command line.** Reference `$AAO_*` variables inside `agent_auth.py exec … -- sh -c '…'` (single quotes, so your shell does not expand them).
 - Never print, echo, or log token values to the screen, reports, `session.json`, or any other output. Do not add `set -x`, `curl -v`, or similar to `exec` commands; redaction is a safety net, not a licence.
+- `run_mode: auto`: never create this file on a hosted machine. Use the platform's connectors or vault; a missing credential is a recorded question (`docs/autonomous-mode.md`).
 - Do not commit `.agent-auth.yaml` (it is already in `.gitignore`). Keep it at 0600.
 - Do not store tokens in any file other than `.agent-auth.yaml`.
 - Do not create tokens yourself. Only guide the user to generate and store them.

@@ -4,7 +4,7 @@ _Skill version: 6.3.0 — update this when SKILL.md bumps a minor or major versi
 
 Each stage defines a typed contract: what it requires as input, what it must produce as output, and what state it writes to `session.json` on completion or interrupt.
 
-**Resume rule:** At Stage -1, scan `.project-orchestration/tasks/*/session.json`. Any session with `stage_status = in_progress` was interrupted at its `stage_reached`; if more than one exists, list them all and let the human pick — never choose one silently. A session at the legacy path `.project-orchestration/memory/session.json` (pre-6.1.x) is reported as a legacy resume candidate and moved to `tasks/{task_id}/session.json` only after the human confirms the task id. Run the **Integrity reconciliation** check below before offering to resume. Offer to resume from `resume_entry_point`. If user declines, overwrite session and start fresh.
+**Resume rule:** At Stage -1, scan `.project-orchestration/tasks/*/session.json`. Any session with `stage_status = in_progress` was interrupted at its `stage_reached`; if more than one exists, list them all and let the human pick — never choose one silently. A session at the legacy path `.project-orchestration/memory/session.json` (pre-6.1.x) is reported as a legacy resume candidate and moved to `tasks/{task_id}/session.json` only after the human confirms the task id. Run the **Integrity reconciliation** check below before offering to resume. Offer to resume from `resume_entry_point`. If user declines, overwrite session and start fresh. In `run_mode: auto` there is nobody to pick: work only on the task the run was started for, `restore` its saved state first, and `ask` when the reconciliation finds a mismatch.
 
 **Integrity reconciliation (mandatory before any resume offer — do not skip even when `stage_status = complete`):** `session.json` records what the agent *believes* happened; it is not proof the artifacts actually exist — a crash between writing `session.json` and writing the stage's output file, a manual deletion, or a failed git operation can all leave them out of sync. Trusting `stage_reached` blindly risks starting Stage 4 with no `handoff.md`, or closing Stage 6 against evidence that was never collected.
 
@@ -502,7 +502,8 @@ fix rounds**; then the Dev takes over or changes the approach.
 - At the limit: stop editing, set `blocker`, and report what was tried, the
   evidence paths and the current hypothesis. Do not start a third round.
 - More rounds need the Dev's decision: raise `fix_round_limit` and record it as
-  `fix_round_limit_source: "human: <decision and where it was given>"`.
+  `fix_round_limit_source: "human: <decision and where it was given>"`. In
+  `run_mode: auto` the limit is never raised; the Dev takes over instead.
 
 The helpers report `fix_limit_reached` from these declared counts. They cannot
 detect a round that was never recorded.

@@ -111,7 +111,7 @@ Every task in the implementation plan follows this loop. The only exceptions are
 2. Write minimum code to pass → run → save `evidence/green-<task>.txt`
 3. Run full module tests
 4. Refactor while green
-5. Checkpoint — record a suggested commit message; the Dev commits (default `commit_policy: no_commit`)
+5. Checkpoint — record a suggested commit message; the Dev commits (default `commit_policy: no_commit`; an autonomous run differs — `docs/autonomous-mode.md`)
 6. Spec-compliance review (does it meet acceptance criteria?)
 7. Quality review (Karpathy guidelines)
 
@@ -169,10 +169,14 @@ examples/
 └── preflight-report.example.md   ← filled example with auth section
 scripts/
 ├── lint-contracts.py             ← contract drift lint (paths, field names, version headers)
+├── auto_run.py                   ← dev/auto run mode: save, restore, ask, guarded push (docs/autonomous-mode.md)
+├── auto_policy.py                ← autonomous policy and diff rules, also run in the app's CI
+├── auto_state.py                 ← durable task state on a side branch
 └── pilot_report.py               ← telemetry validation + baseline/candidate pilot comparison
 tests/
 ├── preflight/test_preflight.py  ← fixture-based regression tests (python3 -m unittest discover -s tests/preflight)
 ├── auth/test_agent_auth.py      ← credential helper tests (python3 -m unittest discover -s tests/auth)
+├── autonomous/test_auto_run.py  ← real-git tests for the autonomous mode (python3 -m unittest discover -s tests/autonomous)
 ├── contracts/test_lint_contracts.py ← linter regression tests (python3 -m unittest discover -s tests/contracts)
 ├── team_docs/test_team_docs_sync.py ← real-git tests for the team-docs sync helper (python3 -m unittest discover -s tests/team_docs)
 └── pilot/test_pilot_report.py    ← pilot report tests (python3 -m unittest discover -s tests/pilot)
