@@ -286,6 +286,9 @@ PR/QC draft from reverified results. The task advisor's optional `--repo` mode
 uses those same bindings before accepting declared dependency completions.
 See `docs/delivery-review.md`. Neither output establishes merge readiness.
 
+For a UI flow that unit tests cannot reach, a UI scenario is optional: decide
+with `refs/ui-testing.md` at planning and load it only then.
+
 For connected device tests, optional `scripts/android_verify.py` probes a
 selected serial and discovers the actual Gradle task before execution. Follow
 `docs/android-verification.md` and record tool/server/device blockers honestly.

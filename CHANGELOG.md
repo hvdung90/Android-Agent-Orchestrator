@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Optional UI scenario tests with mobile-runner: `refs/ui-testing.md` (when to
+  use one), test case and scenario templates, and `scripts/ui_scenario.py`,
+  which turns a run into a JUnit result for `evidence.py`. Off by default;
+  no gate requires it; not tried on a real device.
+
 - **Optional autonomous run mode (ADR-0003; off by default).**
   `run_mode: dev` stays the default and behaves as before. With `run_mode: auto`,
   enabled by both the environment and a policy on the base branch, an agent may

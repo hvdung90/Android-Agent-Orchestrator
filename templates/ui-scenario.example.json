@@ -1,0 +1,10 @@
+[
+  {"name": "start_android", "arguments": {"avd": "MobileRunner", "target": "pixel", "read_only": true}},
+  {"name": "install", "arguments": {"path": "app/build/outputs/apk/debug/app-debug.apk", "target": "pixel"}},
+  {"name": "launch", "arguments": {"id": "com.example.app", "target": "pixel"}},
+  {"name": "wait_for", "arguments": {"label": "Count 0", "target": "pixel", "timeout_ms": 30000}},
+  {"name": "tap_element", "arguments": {"label": "Count 0", "target": "pixel"}},
+  {"name": "wait_for", "arguments": {"label": "Count 1", "target": "pixel", "timeout_ms": 30000}},
+  {"name": "screenshot", "arguments": {"target": "pixel"}},
+  {"name": "stop", "arguments": {"target": "pixel"}}
+]
