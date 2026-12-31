@@ -36,6 +36,7 @@ import glob
 import os
 import re
 import sys
+from task_graph import GraphError, read_plan
 from typing import Callable, Iterable, List, NamedTuple, Optional, Tuple
 
 
@@ -531,12 +532,51 @@ def check_versions(root: str) -> Iterable[Finding]:
                           f"version: expected {canonical} (SKILL.md frontmatter), found {found}", "")
 
 
+def check_task_graph(root: str) -> Iterable[Finding]:
+    """Keep the optional contract wired, and validate shipped graph examples."""
+    for path, needle in (
+        ("refs/contracts-and-artifacts.md", "#### Optional task graph"),
+        ("refs/contracts-and-artifacts.md", "aao-task-graph/1"),
+        ("refs/contracts-and-artifacts.md", "**Backward compatibility:**"),
+        ("SKILL.md", "scripts/task_graph.py"),
+        ("refs/stage-contracts.md", "scripts/task_graph.py"),
+    ):
+        if needle not in "\n".join(read_lines(os.path.join(root, path))):
+            yield Finding(path, 0, "task-graph: missing contract reference", needle)
+    for path in sorted(glob.glob(os.path.join(root, "examples/task-graph/*.md"))):
+        try:
+            if read_plan(path) is None:
+                raise GraphError("example must contain an explicit graph")
+        except (OSError, ValueError) as exc:
+            yield Finding(rel(root, path), 0, "task-graph: invalid example", str(exc))
+
+
+def check_evidence_contract(root: str) -> Iterable[Finding]:
+    for path, needle in (
+        ("refs/contracts-and-artifacts.md", "### Optional local JUnit evidence"),
+        ("refs/contracts-and-artifacts.md", "aao-junit-evidence/1"),
+        ("SKILL.md", "scripts/evidence.py"),
+        ("refs/stage-contracts.md", "scripts/evidence.py run"),
+        ("refs/contracts-and-artifacts.md", "check_records"),
+        ("SKILL.md", "scripts/delivery.py"),
+        ("refs/stage-contracts.md", "scripts/delivery.py"),
+        ("SKILL.md", "scripts/resume.py"),
+        ("refs/stage-contracts.md", "full_stage_integrity_verified"),
+        ("refs/contracts-and-artifacts.md", "scripts/resume.py"),
+        ("SKILL.md", "scripts/android_verify.py"),
+        ("refs/android-cli-compatibility.md", "scripts/android_verify.py"),
+        ("refs/contracts-and-artifacts.md", "attachment_hashes"),
+    ):
+        if needle not in "\n".join(read_lines(os.path.join(root, path))):
+            yield Finding(path, 0, "evidence: missing optional contract reference", needle)
+
+
 CHECKS: Tuple[Callable[[str], Iterable[Finding]], ...] = (
     check_retired, check_stage_minus_one_session, check_stage_minus_one_state,
     check_stage_ids, check_ref_tier, check_readiness_scope, check_source_mode_inputs,
     check_skipped_stage, check_read_phase_git, check_team_docs_lifecycle,
     check_tdd_exemptions, check_fast_path, check_single_session_schema, check_model_routing,
-    check_delivery_workflow, check_versions,
+    check_delivery_workflow, check_versions, check_task_graph, check_evidence_contract,
 )
 
 

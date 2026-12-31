@@ -11,9 +11,29 @@ _Current skill version: 6.3.0_
 
 ## What this repo is
 
-This repository does **not** contain an Android app, Gradle plugin, SDK, or executable CLI. It is a reusable instruction pack for **Claude Code**: written for and tested with Claude Code only (`docs/decisions/0001-adaptive-workflow-pr8.md`). Other agents may be able to read the markdown, but they are not supported — their skill loading, sub-agents and tools behave differently and are untested.
+This repository contains a reusable instruction pack and optional local Python
+helpers. It has no Android app, Gradle plugin, SDK or autonomous execution
+service. The instruction pack is written for and tested with **Claude Code**
+(`docs/decisions/0001-adaptive-workflow-pr8.md`). Other agents may be able to
+read the markdown, but their skill loading and tools are untested.
 
 The agent entry point is `SKILL.md`. The refs, templates, and examples support it — use the whole pack, not just this README.
+
+The unreleased [Task Graph Advisor](docs/task-graph-advisor.md) is an optional,
+read-only helper for standard/governed plans. It can suggest one next task.
+The current code owner still checks approval, evidence and write access.
+
+The optional [local JUnit evidence runner](docs/evidence-runner.md) captures a
+discovered command and checks source freshness and expected test results.
+
+[Delivery review](docs/delivery-review.md) connects planned test expectations
+to those records, holds stale completions and generates a local PR/QC draft.
+
+[Interrupted task review](docs/resume-review.md) helps reconcile Git context,
+local evidence and partial progress before updating the existing handoff.
+
+The [connected Android adapter](docs/android-verification.md) runs discovered
+instrumentation tasks on an explicitly selected device, with local JUnit capture.
 
 ---
 

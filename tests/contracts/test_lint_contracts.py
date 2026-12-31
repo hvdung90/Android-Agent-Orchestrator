@@ -76,6 +76,33 @@ class Baseline(LintFixture):
         self.assert_clean()
 
 
+class TaskGraphContractTests(LintFixture):
+    def test_missing_android_adapter_pointer(self):
+        self.replace("refs/android-cli-compatibility.md", "scripts/android_verify.py", "removed-adapter")
+        self.assert_flagged("evidence:", "refs/android-cli-compatibility.md:")
+
+    def test_missing_resume_integrity_boundary(self):
+        self.replace("refs/stage-contracts.md", "full_stage_integrity_verified", "removed-marker")
+        self.assert_flagged("evidence:", "refs/stage-contracts.md:")
+
+    def test_missing_delivery_integration_reference(self):
+        self.replace("SKILL.md", "`scripts/delivery.py`", "`removed-helper`")
+        self.assert_flagged("evidence:", "SKILL.md:")
+
+    def test_missing_evidence_contract(self):
+        self.replace("refs/contracts-and-artifacts.md", "### Optional local JUnit evidence", "### Removed")
+        self.assert_flagged("evidence:", "refs/contracts-and-artifacts.md:")
+
+    def test_unknown_blocker_in_example(self):
+        self.replace("examples/task-graph/implementation-plan.md", '"blocked_by": ["A"]',
+                     '"blocked_by": ["MISSING"]')
+        self.assert_flagged("task-graph", "examples/task-graph/implementation-plan.md:")
+
+    def test_missing_contract(self):
+        self.replace("refs/contracts-and-artifacts.md", "#### Optional task graph", "#### Removed")
+        self.assert_flagged("task-graph", "refs/contracts-and-artifacts.md:")
+
+
 class RetiredPathTests(LintFixture):
     def test_global_lock_path(self):
         self.append("SKILL.md", "Read `active-tasks/locks.json` at Stage -1.")

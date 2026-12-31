@@ -21,6 +21,15 @@ Each stage defines a typed contract: what it requires as input, what it must pro
 
 **Resume scans are read-only:** looking for interrupted tasks never modifies their `session.json`. If the human resumes a task, Stage -1 results for this run stay in `preflight.md`; the resumed session only gains a `preflight` block (`ran_at`, `ready_for_stage_0`, `report: .project-orchestration/reports/preflight.md`). Its `stage_reached`, `stage_status`, `blocker`, and approvals are left exactly as they were until the resumed stage itself writes them.
 
+**Optional interrupted-task review:** after a session is explicitly selected,
+`scripts/resume.py` can produce a read-only handoff review using the graph,
+planned local evidence and current Git context. It compares stage ID/number
+with the table below and checks only artifact paths explicitly supplied.
+Its `full_stage_integrity_verified` is always false. The mandatory integrity
+reconciliation above remains required. Candidate record pointers supplied
+for a missing session pointer are preview-only. No stage rollback, legacy
+migration, ownership change or completion is performed. See `docs/resume-review.md`.
+
 ### Stage order
 
 `stage_id` is the canonical position of a task; `stage_reached` is kept as a readable number and must match this table. Every `state_on_complete` / `state_on_interrupt` below writes both.
@@ -368,6 +377,11 @@ resume_entry_point: "ADR decision already exists; re-present Proposed ADR and aw
 
 ## Stage 3 — Design Split
 
+For an opt-in `aao-task-graph/1` plan, validate with `scripts/task_graph.py
+--plan <plan> --validate`. Follow **Optional task graph** in
+`refs/contracts-and-artifacts.md` for dependency and session fields. Legacy
+checklists and `fast` are unchanged.
+
 ```yaml
 stage: "3_design"
 
@@ -415,6 +429,11 @@ resume_entry_point: "resume writing required design-doc if trigger met; if code_
 ---
 
 ## Stage 4 — Implementation Lock
+
+For an opted-in graph, reconcile real artifacts, current code, approval and
+write access before reading advice from `scripts/task_graph.py`. A suggestion
+is advisory-only. Keep one code owner and the existing Gate E.5 test-first
+requirements. Plan changes require reconciliation before reusing progress.
 
 ```yaml
 stage: "4_implementation"
@@ -469,6 +488,21 @@ resume_entry_point: "read implementation-plan.md for task list; read handoff.md 
 ---
 
 ## Stage 5 — Verify
+
+When local JUnit capture is opted in, use the discovered command with
+`scripts/evidence.py run` and recheck with `verify` before citing the record.
+Follow **Optional local JUnit evidence** in `refs/contracts-and-artifacts.md`.
+The per-check result never changes the existing Gate F requirements.
+
+Optional `scripts/delivery.py` compares records with plan bindings before
+generating a local PR/QC draft. Missing or stale evidence remains visible.
+Task advice with `--repo` can hold declared completions for recheck without
+editing the session. Existing manual evidence and review obligations still apply.
+
+Optional `scripts/android_verify.py` can execute a discovered connected-test
+task on an explicitly selected device through the local evidence runner.
+Preflight/server failures remain blockers, never proof that no device exists.
+The adapter does not change gates or session state.
 
 ```yaml
 stage: "5_verify"

@@ -239,11 +239,33 @@ No product-code changes. Produce `design/design-doc.md` only when its trigger is
 
 If team docs is active and `TEAM_DOCS_MODE: coordination`, reconcile `locks.json` to the final file list. In `knowledge` mode, skip this step.
 
+`standard` / `governed` may opt into the **Optional task graph** contract in
+`refs/contracts-and-artifacts.md`. Validate the graph at Stage 3. At Stage 4,
+`scripts/task_graph.py` can suggest one next task from declared session state.
+Run the existing integrity, approval and lock checks first. The helper is
+advisory-only. Its default mode reads declarations, and `--repo` verifies planned
+local JUnit evidence. Neither mode authorizes edits. Legacy plans
+keep checklist order; `fast` keeps its single task.
+
 ### Stage 4 — Implementation Lock with Android TDD
 
 Single code owner. Gate E.5 RED evidence is mandatory per task before product code unless a row of `refs/compliance-policy.md § TDD exemption table` applies (that table is the only definition of exemptions and their AUTO-SKIP/CONFIRM-SKIP tier). Load `refs/stage-contracts.md § Stage 4`, `refs/contracts-and-artifacts.md § Gate E.5`, `refs/compliance-policy.md`, and `refs/android-cli-compatibility.md` before Android Studio commands.
 
 ### Stage 5 — Verify
+
+Optional local JUnit capture/verification uses `scripts/evidence.py`; see
+`refs/contracts-and-artifacts.md § Optional local JUnit evidence`. Discover
+actual commands and test IDs first. Its result is scoped evidence for the
+existing gates, with no automatic session updates.
+
+With planned verification bindings, `scripts/delivery.py` can generate a local
+PR/QC draft from reverified results. The task advisor's optional `--repo` mode
+uses those same bindings before accepting declared dependency completions.
+See `docs/delivery-review.md`. Neither output establishes merge readiness.
+
+For connected device tests, optional `scripts/android_verify.py` probes a
+selected serial and discovers the actual Gradle task before execution. Follow
+`docs/android-verification.md` and record tool/server/device blockers honestly.
 
 Run Evidence Gate Matrix items for `change_type`; update Graphify when `graph_impact ≥ medium`. Load `refs/stage-contracts.md § Stage 5`, `refs/contracts-and-artifacts.md § Evidence Gate Matrix`, and `refs/android-cli-compatibility.md` for command support/fallbacks.
 
@@ -434,5 +456,10 @@ Every `→ Load refs/...` pointer scattered through the stages above, in one pla
 ---
 
 ## Final operating principle
+
+For a selected interrupted task, optional `scripts/resume.py` can generate a
+read-only recovery/handoff review. Follow `docs/resume-review.md` and the
+existing integrity reconciliation. Passing local tests never auto-complete
+a task or advance its stage.
 
 > **Audit first. Read the map. Read the task. Clarify before planning. Approve before coding. Parallelize analysis, not authority.**
