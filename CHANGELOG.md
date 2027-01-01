@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v6.4.0
 
 - **Bug fixes follow one process in every mode** (`refs/bug-investigation.md`):
   show the symptom before editing product code, record the cause or hypotheses

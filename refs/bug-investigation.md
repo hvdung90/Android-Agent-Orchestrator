@@ -1,6 +1,6 @@
 # Bug investigation
 
-_Skill version: 6.3.0 — update this when SKILL.md bumps a minor or major version._
+_Skill version: 6.4.0 — update this when SKILL.md bumps a minor or major version._
 
 For every task that fixes a defect, in every mode. It adds no stage and no
 approval; it says what Stages 0–7 must prove for a bug. Adapted from
