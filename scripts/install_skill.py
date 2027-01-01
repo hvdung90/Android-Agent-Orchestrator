@@ -52,7 +52,11 @@ def git(repo: str, *args: str) -> bytes:
 
 
 def resolve_commit(repo: str, ref: str) -> str:
-    return git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}").decode().strip()
+    try:
+        return git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}").decode().strip()
+    except InstallError as exc:
+        raise InstallError(f"{ref} is not a commit in this clone; run `git fetch --tags`, "
+                           f"then pick a ref from `git tag` or use origin/main ({exc})") from exc
 
 
 def version_of(skill_md: str) -> Optional[str]:

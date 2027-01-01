@@ -1,7 +1,21 @@
 # Changelog
 
-## Unreleased
+## v6.3.0
 
+Aligns AAO with the team Confluence workflow "[Mobile] AI Delivery Workflow" v0.4, where AAO is one Android toolkit (ADR-0002). The separate AAO pilot is dropped; AAO is measured inside the team pilot.
+
+### After the workflow alignment
+
+- **Mode, lock and install rules agree again.** The session schema and FLOW no
+  longer raise the mode for Jira + Figma; the linter now also catches
+  `Jira+Figma` and "Triggered by" lists. FAST writes team locks at Stage 0
+  and confirms them at Stage 3, like the other modes. Install steps no longer
+  name a tag that may not exist.
+- **`auto_run.py answer` needs `--question <id>`.** A late or repeated reply can
+  no longer close another question. `--changes-scope` needs a Jira or PR link,
+  as ADR-0003 says.
+- **`scripts/checkpoint.py` replaces `git diff` as the `no_commit` rollback
+  point**, which left out staged and new files.
 - Optional UI scenario tests with mobile-runner: `refs/ui-testing.md` (when to
   use one), test case and scenario templates, and `scripts/ui_scenario.py`,
   which turns a run into a JUnit result for `evidence.py`. Off by default;
@@ -73,10 +87,6 @@
   reuse detection and local attempt records. A synthetic CLI example and
   regression tests cover the evidence workflow. Gate and session state remain
   under the existing workflow. Android emulator and trusted CI import are pending.
-
-## v6.3.0
-
-Aligns AAO with the team Confluence workflow "[Mobile] AI Delivery Workflow" v0.4, where AAO is one Android toolkit (ADR-0002). The separate AAO pilot is dropped; AAO is measured inside the team pilot.
 
 ### Changed
 

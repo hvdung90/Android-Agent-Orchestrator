@@ -54,6 +54,8 @@ Write `.project-orchestration/reports/preflight.md`: `tooling_ready` from the sc
 
 Create `.project-orchestration/tasks/{task_id}/session.json` with `stage_id: "0_intake"`, `source_mode`, `task_brief` (the user's message as given), `brief_usable`, `preliminary_mode: "fast"`, `preliminary_ref_tier: "LIGHT"`, and the `preflight` block copied from `preflight.md`. If the brief has no goal or no testable acceptance criterion, stop and ask only for the missing parts.
 
+If `TEAM_DOCS_PATH` is in coordination mode, write the team task file and the locks now, with `status: planning` for the files likely to change (`refs/team-docs.md § Stage 0`).
+
 ### 1 · Discovery (inline)
 
 Targeted look only: grep the symbols, the module and its existing tests; open the architecture map only if the impact is uncertain. Record in `session.json`: findings, `context` (affected files, `change_type`, `graph_impact`), `workflow_mode: "fast"`, `ref_tier: "LIGHT"`, `mode_reasons`. Check the escalation triggers now and again whenever the diff grows.
@@ -74,7 +76,7 @@ Ask: does the change touch a module boundary, navigation graph, public API or in
 
 ### 3 · Owner and branch
 
-Set `code_owner`, `assignee`, `branch`, `commit_policy` in `session.json` (default `no_commit`: the Dev commits; record a suggested commit message instead). No plan, design or handoff file: the whole change is one TDD task whose id is the `task_id`. If `TEAM_DOCS_PATH` is in coordination mode, write planning locks with `team_docs_sync.py begin` → edit `locks.json` → `commit-push -- <paths>`.
+Set `code_owner`, `assignee`, `branch`, `commit_policy` in `session.json` (default `no_commit`: the Dev commits; record a suggested commit message instead). No plan, design or handoff file: the whole change is one TDD task whose id is the `task_id`. If `TEAM_DOCS_PATH` is in coordination mode, match the Stage 0 locks to the final file list and raise them `planning` → `locked` (`refs/team-docs.md § Stage 3`).
 
 ### 4 · Implement with TDD
 

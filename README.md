@@ -57,7 +57,7 @@ See **[QUICKSTART.md](QUICKSTART.md)** for the setup steps.
 
 The short version:
 
-1. Install the pack at a release tag: `python3 scripts/install_skill.py --ref v6.3.0` (`--check` reports what is installed)
+1. Install the pack at a known commit: `python3 scripts/install_skill.py --ref origin/main`, or a release tag (`--check` reports what is installed)
 2. Run `templates/tooling-preflight.sh` once to audit what's installed
 3. Tell the agent your task: `"Implement feature X. Jira: https://..."` or `"Fix bug: <repro>"`
 4. Review and approve the requirements doc — the agent stops and waits at every gate
@@ -172,6 +172,7 @@ scripts/
 ├── auto_run.py                   ← dev/auto run mode: save, restore, ask, guarded push (docs/autonomous-mode.md)
 ├── auto_policy.py                ← autonomous policy and diff rules, also run in the app's CI
 ├── auto_state.py                 ← durable task state on a side branch
+├── checkpoint.py                 ← local rollback patch under no_commit, staged and new files included
 └── pilot_report.py               ← telemetry validation + baseline/candidate pilot comparison
 tests/
 ├── preflight/test_preflight.py  ← fixture-based regression tests (python3 -m unittest discover -s tests/preflight)

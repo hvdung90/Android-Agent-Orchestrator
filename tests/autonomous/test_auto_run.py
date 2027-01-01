@@ -379,7 +379,7 @@ class QuestionTests(Base):
         self.assertIn("question_open", self.cli("push")[1]["holds"])
         self.assertEqual(self.cli("sent", "--ref", "https://chat.example/p1")[1]["open_question"]["asked_ref"],
                          "https://chat.example/p1")
-        code, result = self.cli("answer", "--by", "dev-a", "--text", "Yes", "--ref", "https://chat.example/p2")
+        code, result = self.cli("answer", "--question", "Q1", "--by", "dev-a", "--text", "Yes", "--ref", "https://chat.example/p2")
         self.assertEqual((code, result["stage_status"], result["open_question"]), (0, "complete", None))
         self.assertEqual(self.cli("save")[0], 0)
         self.assertEqual(self.cli("push")[0], 0)
@@ -387,7 +387,7 @@ class QuestionTests(Base):
     def test_chat_is_not_an_approval(self):
         self.session()
         self.cli("ask", "--kind", "approval", "--text", "Approve?")
-        reply = ("answer", "--by", "lead", "--text", "ok", "--ref")
+        reply = ("answer", "--question", "Q1", "--by", "lead", "--text", "ok", "--ref")
         self.assertEqual(self.cli(*reply, "https://chat.example/p2")[0], 2)
         self.assertEqual(self.cli(*reply, "https://team.example/browse/")[0], 2)
         self.assertEqual(self.cli(*reply, "https://team.example/browse/APP-42?focusedCommentId=1")[0], 0)
@@ -395,11 +395,30 @@ class QuestionTests(Base):
     def test_scope_change_reopens_approval(self):
         self.ready()
         self.cli("ask", "--text", "Also clear history?")
-        self.cli("answer", "--by", "po", "--text", "Yes", "--ref", "https://chat.example/p", "--changes-scope")
+        reply = ("answer", "--question", "Q1", "--by", "po", "--text", "Yes", "--changes-scope", "--ref")
+        code, result = self.cli(*reply, "https://chat.example/p")
+        self.assertEqual(code, 2)
+        self.assertIn("chat does not count", result["error"])
+        self.assertIn("question_open", self.cli("push")[1]["holds"])
+        self.assertEqual(self.cli(*reply, "https://team.example/browse/APP-42?focusedCommentId=2")[0], 0)
         self.cli("save")
         holds = self.cli("push")[1]["holds"]
         self.assertIn("jira_acceptance_criteria_required", holds)
         self.assertIn("requirements_approval_required", holds)
+
+    def test_reply_closes_only_the_question_it_names(self):
+        self.session()
+        reply = ("answer", "--by", "po", "--text", "Yes", "--ref", "https://chat.example/p", "--question")
+        self.cli("ask", "--text", "A?")
+        self.assertEqual(self.cli(*reply[:-1])[0], 2)
+        self.assertEqual(self.cli(*reply, "Q1")[0], 0)
+        self.cli("ask", "--text", "B?")
+        for late in ("Q1", "Q9"):
+            code, result = self.cli(*reply, late)
+            self.assertEqual(code, 2)
+            self.assertIn("Q2", result["error"])
+        path = self.repo / f".project-orchestration/tasks/{TASK}/session.json"
+        self.assertEqual([q["status"] for q in json.loads(path.read_text())["questions"]], ["answered", "open"])
 
     def test_mode_needs_operator_and_repo(self):
         self.assertEqual(self.dev("mode", task=None)[1], {"run_mode": "dev"})

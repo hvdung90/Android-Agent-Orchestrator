@@ -120,6 +120,7 @@ class InstallSkillTests(unittest.TestCase):
     def test_unknown_ref_fails_without_touching_dest(self):
         proc = self.install("no-such-ref")
         self.assertEqual(proc.returncode, 2)
+        self.assertIn("git fetch --tags", proc.stderr)
         self.assertFalse(os.path.exists(self.dest))
         leftovers = [n for n in os.listdir(os.path.dirname(self.dest))] \
             if os.path.isdir(os.path.dirname(self.dest)) else []

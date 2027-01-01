@@ -9,13 +9,19 @@ Get from zero to running an Android task in 3 steps.
 From a clone of this repository:
 
 ```bash
-python3 scripts/install_skill.py --ref v6.3.0
+git fetch --tags origin
 ```
+
+```bash
+python3 scripts/install_skill.py --ref origin/main
+```
+
+For a release, use its tag instead of `origin/main`; `git tag` lists the ones that exist. Use the same ref for the whole team.
 
 It copies the tracked files of that ref into `~/.claude/skills/android-agent-orchestrator` (tests and CI files left out), records the ref, commit and version in `.aao-install.json`, and moves any existing install to `~/.claude/.aao-skill-backups/` instead of deleting it (outside `skills/`, so it never loads as a duplicate skill). Check what a machine is running at any time:
 
 ```bash
-python3 scripts/install_skill.py --check --ref v6.3.0
+python3 scripts/install_skill.py --check --ref origin/main
 ```
 
 Exit 0 means the installed commit matches; exit 1 prints the installed and expected versions. A hand-copied install has no `.aao-install.json` and always reports a mismatch — reinstall it. Start a new Claude Code session after installing.

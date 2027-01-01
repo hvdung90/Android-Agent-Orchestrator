@@ -20,7 +20,8 @@ that has already happened at least once (see docs review AOO-004/016/019/020):
                             reasons match the rows (AOO-007/017)
   9. delivery workflow    — ADR-0002: commit_policy default no_commit; no
                             Jira+Figma floor; Governed triggers + Team tiers;
-                            Independent Reviewer at Stage 6; never push product repo
+                            Independent Reviewer at Stage 6; never push product repo;
+                            FAST locks at Stage 0; no pinned version in install steps
  10. version headers      — SKILL frontmatter == SKILL heading == README ==
                             FLOW == every refs/*.md header == latest CHANGELOG
  11. mode consistency     — rules naming the plan / handoff state the `fast`
@@ -469,7 +470,11 @@ def check_model_routing(root: str) -> Iterable[Finding]:
 
 
 OLD_COMMIT_DEFAULT = re.compile(r"default(?:s to)?\s+`?per_task", re.I)
-FIGMA_FLOOR = re.compile(r"Jira (?:ticket )?\+ Figma.*(?:→|->)\s*(?:minimum|min)", re.I)
+JIRA_FIGMA = r"(?:Jira(?: ticket)?\s*\+\s*Figma|Figma(?: link)?\s*\+\s*Jira)"
+# A floor is written either as "Jira + Figma → <mode>" or in a "Triggered by:" list.
+FIGMA_FLOOR = re.compile(JIRA_FIGMA + r".*(?:→|->)\s*`?(?:min|at least|standard|governed)"
+                         r"|Triggered by:.*" + JIRA_FIGMA, re.I)
+PINNED_INSTALL = re.compile(r"install_skill\.py.*--ref\s+v?\d")
 
 
 def check_delivery_workflow(root: str) -> Iterable[Finding]:
@@ -483,6 +488,9 @@ def check_delivery_workflow(root: str) -> Iterable[Finding]:
             if "commit_policy" in line and OLD_COMMIT_DEFAULT.search(line):
                 yield Finding(rel_path, no, "delivery-workflow: commit_policy defaults to "
                               "`no_commit` (the Dev commits)", line.strip())
+            if PINNED_INSTALL.search(line):
+                yield Finding(rel_path, no, "install-ref: a version written here is broken until its tag "
+                              "exists; use origin/main or <tag>", line.strip())
             if FIGMA_FLOOR.search(line):
                 yield Finding(rel_path, no, "delivery-workflow: Jira + Figma is not a mode floor; "
                               "an S UI tweak with Figma may be `fast`", line.strip())
@@ -490,6 +498,11 @@ def check_delivery_workflow(root: str) -> Iterable[Finding]:
     if not any('"commit_policy"' in l and "default no_commit" in l for l in schema):
         yield Finding("refs/contracts-and-artifacts.md", 0,
                       "delivery-workflow: session schema must default commit_policy to no_commit", "")
+    fast = read_lines(os.path.join(root, "workflows/fast.md"))
+    for start, needle in (("### 0 ·", "`status: planning`"), ("### 3 ·", "`planning` → `locked`")):
+        if not any(needle in l for _, l in section(fast, start, "### ")):
+            yield Finding("workflows/fast.md", 0, "delivery-workflow: team locks start at Stage 0 and are "
+                          "confirmed at Stage 3, as in refs/team-docs.md", f"{start} {needle}")
     skill = "\n".join(read_lines(os.path.join(root, "SKILL.md")))
     for needle, why in (("### Governed triggers", "`### Governed triggers` section missing"),
                         ("### Team tiers", "S/M/L → mode mapping (`### Team tiers`) missing"),
