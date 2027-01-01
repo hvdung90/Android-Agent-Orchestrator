@@ -342,7 +342,7 @@ Stage 6 in `standard` / `governed` (team tiers M / L). A **new** sub-agent conte
 Input — only these, never the implementation conversation or reasoning:
 - the approved acceptance criteria with their source (Jira key + revision, or the requirements file);
 - `implementation-plan.md`;
-- the repo, branch, base revision and head revision (plus the uncommitted diff under `commit_policy: no_commit`);
+- the repo, branch, base revision and head revision (plus, under `commit_policy: no_commit`, the uncommitted work as a `scripts/checkpoint.py` patch — plain `git diff` leaves out staged and new files);
 - the evidence summary from `execution.md` (paths to logs, CI links, screenshots).
 
 ```yaml

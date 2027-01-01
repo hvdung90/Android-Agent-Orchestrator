@@ -305,9 +305,9 @@ When a decision matches the "affects other repos" heuristic (see SKILL.md § Sta
 `[C]` All steps in this section are coordination-mode only. In `knowledge` mode, Stage 3 makes no writes to the docs repo.
 
 - `python3 templates/team_docs_sync.py begin <TEAM_DOCS_PATH>`.
-- Upgrade pending lock objects from `planning` → `locked` in `active-tasks/<repo>/locks.json` with the final file list from `implementation-plan.md`.
+- Upgrade pending lock objects from `planning` → `locked` in `active-tasks/<repo>/locks.json` with the final file list from `implementation-plan.md` (`fast`: `session.json.context`).
 - Add any new files not in the pending list; remove entries for files that won't be touched.
-- Update team task file `## Scope > Files sẽ touch (LOCKED)` from `implementation-plan.md`.
+- Update team task file `## Scope > Files sẽ touch (LOCKED)` from the same list.
 - **`commit-push`** with `active-tasks/<repo>/locks.json` and the task file.
 
 ### Stage 7 (archive)

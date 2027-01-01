@@ -353,7 +353,7 @@ Exception: always include `feature_id`, `clarity_score`, `outcome`, `blocked`, `
 // complexity_score — 1-10; single-file additive=1-2, multi-file same-layer=3-4, multi-layer=5-6, multi-module=7-8, migration=9-10
 // risk_score       — 1-10; isolated logic=1-2, shared state=3-4, auth/billing/permissions=5-6, db migration=5-6, api-surface/god-nodes=7-8, multiple high-risk=9-10
 // workflow_mode (final) — fast: complexity≤3 AND risk≤3; standard: complexity≤7 AND risk≤6; else governed
-// Override priority: ADR trigger → governed | Jira+Figma → min standard | human explicit → as stated
+// Override priority: SKILL.md § Override rules (Jira and Figma links alone never raise the mode)
 // mode_override    — set when human explicitly requests a mode; logs the override
 // mode_reasons     — list of signals that drove the score (e.g. "touches ViewModel state", "no ADR triggers")
 ```
@@ -1409,7 +1409,7 @@ The Dev owns commits (Mobile AI Delivery Workflow v0.4, ADR-0002). `commit_polic
 
 In `run_mode: auto` the agent uses `single_commit` with `commit_policy_source: "autonomous_policy"` and publishes only through `scripts/auto_run.py push` (`SKILL.md § Run mode`).
 
-Never derived from `workflow_mode`. In `run_mode: dev`, under every value, the agent never pushes, merges, rebases shared branches or releases the product repo. Refactor safety under `no_commit`: GREEN evidence is recorded before a refactor step, and `git diff > evidence/checkpoint-<task>.patch` (read-only) is the rollback point.
+Never derived from `workflow_mode`. In `run_mode: dev`, under every value, the agent never pushes, merges, rebases shared branches or releases the product repo. Refactor safety under `no_commit`: GREEN evidence is recorded before a refactor step, and `python3 scripts/checkpoint.py --repo <app> --task <task_id> --name <TDD task>` writes the rollback point. Plain `git diff` is not enough: it leaves out staged and new files. Restore into a clean checkout as the script's `--help` shows, never over the Dev's edits, then run the affected checks again.
 
 ### `skip-log.json`
 

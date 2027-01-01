@@ -183,6 +183,31 @@ class DeliveryWorkflowTests(LintFixture):
         self.append("SKILL.md", "6. Jira ticket + Figma link both present → minimum `standard`")
         self.assert_flagged("delivery-workflow:", "SKILL.md:")
 
+    def test_jira_figma_floor_is_flagged_in_every_spelling(self):
+        for line in ("// Override priority: ADR trigger → governed | Jira+Figma → min standard",
+                     "│  Triggered by: migration / ADR / Jira+Figma  │",
+                     "│  Triggered by: migration / ADR / Jira + Figma  │",
+                     "| Jira + Figma | → minimum `standard` |",
+                     "Jira + Figma → at least `standard`",
+                     "Figma + Jira -> governed"):
+            with self.subTest(line):
+                original = self.read("docs/FLOW.md")
+                self.append("docs/FLOW.md", line)
+                self.assert_flagged("delivery-workflow:", "docs/FLOW.md:")
+                self.write("docs/FLOW.md", original)
+
+    def test_jira_figma_as_a_source_is_fine(self):
+        self.append("docs/FLOW.md", "Stage 0 — collect Jira + Figma + linked docs")
+        self.assert_clean()
+
+    def test_fast_planning_locks_back_at_stage_3_are_flagged(self):
+        self.replace("workflows/fast.md", "`status: planning`", "`status: later`")
+        self.assert_flagged("delivery-workflow:", "workflows/fast.md:")
+
+    def test_pinned_install_tag_is_flagged(self):
+        self.append("QUICKSTART.md", "python3 scripts/install_skill.py --check --ref v6.3.0")
+        self.assert_flagged("install-ref:", "QUICKSTART.md:")
+
     def test_missing_governed_triggers_is_flagged(self):
         self.replace("SKILL.md", "### Governed triggers", "### Sensitive triggers")
         self.assert_flagged("delivery-workflow:", "SKILL.md:")

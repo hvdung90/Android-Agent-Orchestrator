@@ -1124,7 +1124,8 @@ Mode mapping:
 │                GOVERNED mode stage flow                     │
 │                                                             │
 │  Full -1 → 7 with no artifact restrictions                  │
-│  Triggered by: migration / multi-module / ADR / Jira+Figma  │
+│  Triggered by: any ADR or § Governed trigger, or a score    │
+│    above the standard limits (SKILL.md § Override rules)    │
 └─────────────────────────────────────────────────────────────┘
 ```
 

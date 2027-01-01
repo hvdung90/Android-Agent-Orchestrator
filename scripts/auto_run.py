@@ -76,17 +76,20 @@ def sent(session, ref):
     return {**session, "questions": replace_question(session, {**entry, "asked_ref": require_url(ref)})}
 
 
-def answer(session, policy, by, reply, ref, changes_scope):
+def answer(session, policy, question_id, by, reply, ref, changes_scope):
     entry = open_question(session)
     if entry is None:
         raise PolicyError("no open question")
+    if question_id != entry["id"]:
+        raise PolicyError(f"--question must name the open question, {entry['id']}; a late or repeated reply "
+                          "to another question changes nothing")
     if not (by or "").strip() or not reply.strip():
         raise PolicyError("--by and --text are required")
     require_url(ref)
-    if entry["kind"] == "approval":
+    if entry["kind"] == "approval" or changes_scope:
         prefixes = policy["approval_url_prefixes"] if policy else []
         if not any(ref.startswith(p) and len(ref) > len(p) for p in prefixes):
-            raise PolicyError("an approval needs a link under approval_url_prefixes (Jira or the PR); chat does not count")
+            raise PolicyError("an approval or a scope change needs a link under approval_url_prefixes (Jira or the PR); chat does not count")
     closed = {**entry, "status": "answered", "answer": reply, "answered_by": by, "answer_ref": ref,
               "answered_at": auto_state.now(), "changes_scope": changes_scope}
     updated = {**session, "questions": replace_question(session, closed),
@@ -203,7 +206,7 @@ def execute(args):
     elif args.action == "sent":
         updated = sent(session, args.ref)
     elif args.action == "answer":
-        updated = answer(session, policy, args.by, args.text, args.ref, args.changes_scope)
+        updated = answer(session, policy, args.question, args.by, args.text, args.ref, args.changes_scope)
     else:
         updated = take_over(session, args.by)
     auto_state.write_session(repo, args.task, updated)
@@ -222,6 +225,7 @@ def main(argv=None):
     parser.add_argument("--kind", choices=KINDS, default="clarification")
     parser.add_argument("--text", default="")
     parser.add_argument("--ref")
+    parser.add_argument("--question", help="id of the question this reply answers, e.g. Q1")
     parser.add_argument("--by")
     parser.add_argument("--changes-scope", action="store_true")
     args = parser.parse_args(argv)
