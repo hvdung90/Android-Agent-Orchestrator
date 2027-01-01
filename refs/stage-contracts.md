@@ -455,12 +455,14 @@ guard_conditions:
   - screenshot_before captured BEFORE first code change (if change_type includes ui_change)
   - Gate E.5 enforced per task: RED evidence must exist before any product code for that task, unless a row of refs/compliance-policy.md § TDD exemption table applies (recorded in skip-log.json with its replacement evidence)
   - Fix-round limit (below) not reached for any open symptom
+  - defect fix: evidence/bug-record.md names the red evidence and the cause before the first fix (refs/bug-investigation.md)
 
 output_produces:
   - product code changes (owned by code_owner)
   - evidence/screen_before.png (if change_type: ui_change — captured before first edit)
   - evidence/red-<task-id>.txt per task (RED test run output — MANDATORY before product code)
   - evidence/green-<task-id>.txt per task (GREEN test run output — MANDATORY after implementation)
+  - defect fix: evidence/bug-record.md and the red evidence it names (repro-before.txt or the RED file)
   - spec-compliance review record per task (in execution.md or inline comment)
   - quality review (Karpathy) record per task
   - Kotlin / Android official-rule checklist review per task when Kotlin product code changed
@@ -498,7 +500,8 @@ fix rounds**; then the Dev takes over or changes the approach.
   failures are not rounds; report them as BLOCKED.
 - After each failed round, update `session.json.failed_fix_rounds` under a short
   stable symptom name before trying again. A resumed session continues the count.
-  Renaming a symptom does not reset it. Remove the entry once its test passes.
+  Renaming a symptom does not reset it. Remove the entry once its test passes
+  (intermittent: after the run count in `refs/bug-investigation.md` § 6).
 - At the limit: stop editing, set `blocker`, and report what was tried, the
   evidence paths and the current hypothesis. Do not start a third round.
 - More rounds need the Dev's decision: raise `fix_round_limit` and record it as
@@ -542,12 +545,13 @@ guard_conditions:
   - derive required evidence from Evidence Gate Matrix using change_type
   - derive required regression/security/performance evidence from context-pack regression_test_matrix and quality_gate_plan
   - if Kotlin product code changed: derive kotlin_static_analysis_pass from repo-native checks
+  - defect fix: the original reproduction is run again and recorded in evidence/repro-after.txt; not run = NOT_RUN, never PASS (refs/bug-investigation.md § 6)
   - if module_impact_chain present: scope build commands to build_order modules
   - if graph_impact >= medium: run the active architecture-map update (/understand or /graphify . --update)
   - if graph_impact = low: skip architecture-map update (record skip reason in execution.md)
 
 output_produces:
-  - .project-orchestration/tasks/{task_id}/evidence/* (all required evidence files)
+  - .project-orchestration/tasks/{task_id}/evidence/* (all required evidence files; defect fix: the result of the original reproduction in bug-record.md)
   - .project-orchestration/tasks/{task_id}/reports/execution.md (evidence manifest with Gate log and Impact Closure)
   - kotlin_static_analysis_pass evidence or unavailable-tool records when Kotlin product code changed
   - active architecture-map output updated (.understand-anything/ or graphify-out/, if graph_impact >= medium; skip written to skip-log if graph_impact = low)

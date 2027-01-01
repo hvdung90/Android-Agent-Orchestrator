@@ -113,15 +113,18 @@ Stage 7 — finalize ADR status + Task Changelog + Artifact Integrity; Skill Dri
 
 ## 4) Bug investigation
 
+Follow `refs/bug-investigation.md`; it defines each step and the bug record.
+
 ```text
 Stage -1 — audit Android CLI and architecture map (Understand-Anything → Graphify fallback)
-Stage 0 — collect repro, device, version, expected behavior
-Stage 1 — graph path + runtime evidence if available
+Stage 0 — collect repro, device, version, expected behavior; start the bug record
+Stage 1 — try to reproduce the symptom (evidence/repro-before.txt); graph path + runtime evidence
 Stage 1.5 — clarify only if repro unclear
-Stage 2 — minimal bug requirements; include call chain from graph evidence
+Stage 2 — minimal bug requirements; include the cause or open hypotheses, call chain from graph evidence
 Stage 2.5 — evaluate ADR-lite triggers; usually not_required unless contract/state/schema changes
-Stage 4 — smallest safe patch
-Stage 5 — runtime evidence + graph update if graph exists
+Stage 4 — no red run yet → stop and ask; confirm the cause, failing regression test, smallest safe patch
+Stage 5 — run the original reproduction again (evidence/repro-after.txt) + graph update if graph exists
+Stage 6 — no AAO-DEBUG left; the fix addresses the recorded cause
 Stage 7 — finalize Task Changelog + Artifact Integrity; Skill Drift only if skill files changed
 ```
 

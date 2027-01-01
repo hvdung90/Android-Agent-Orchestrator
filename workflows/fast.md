@@ -56,6 +56,8 @@ Create `.project-orchestration/tasks/{task_id}/session.json` with `stage_id: "0_
 
 If `TEAM_DOCS_PATH` is in coordination mode, write the team task file and the locks now, with `status: planning` for the files likely to change (`refs/team-docs.md § Stage 0`).
 
+**Fixing a bug?** Load `refs/bug-investigation.md` now. It adds the reproduction before the first fix, the cause, and the original case run again in step 5; its § 6 says when the task may close.
+
 ### 1 · Discovery (inline)
 
 Targeted look only: grep the symbols, the module and its existing tests; open the architecture map only if the impact is uncertain. Record in `session.json`: findings, `context` (affected files, `change_type`, `graph_impact`), `workflow_mode: "fast"`, `ref_tier: "LIGHT"`, `mode_reasons`. Check the escalation triggers now and again whenever the diff grows.

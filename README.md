@@ -153,6 +153,7 @@ refs/
 ├── contracts-and-artifacts.md    ← artifact schemas, memory schemas, stage gates
 ├── stage-contracts.md            ← typed stage input/output/resume contracts
 ├── compliance-policy.md          ← skip rules, mandatory gates, audit trail
+├── bug-investigation.md          ← bug fixes: reproduce, find the cause, prove the fix
 └── playbooks.md                  ← task-type → workflow mapping
 templates/
 ├── agent-auth.example.yaml       ← auth file template (Level 1/2/3)

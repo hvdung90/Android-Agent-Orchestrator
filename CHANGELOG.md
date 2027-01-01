@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Bug fixes follow one process in every mode** (`refs/bug-investigation.md`):
+  show the symptom before editing product code, record the cause or hypotheses
+  that could be proved wrong, and run the original reproduction again after the
+  fix. Intermittent bugs record failures / runs. A reproduction that was not run
+  again is NOT_RUN. Lint check `bug-investigation` keeps the entry points linked.
+
 ## v6.3.0
 
 Aligns AAO with the team Confluence workflow "[Mobile] AI Delivery Workflow" v0.4, where AAO is one Android toolkit (ADR-0002). The separate AAO pilot is dropped; AAO is measured inside the team pilot.

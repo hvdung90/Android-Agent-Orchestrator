@@ -748,15 +748,15 @@ Stage -1 (refresh-graph)
 ### [G] Bug fix
 ```
 -1 (audit Android CLI + command discovery + architecture map (Understand-Anything → Graphify fallback) + auth check + status.json init)
-→ 0 (collect: repro steps, device, version, expected behavior)
-→ 1 (graph path + runtime evidence if available)
+→ 0 (collect: repro steps, device, version, expected behavior; start bug-record.md)
+→ 1 (try to reproduce → repro-before.txt; graph path + runtime evidence)
 → 1.5 (clarify only when repro is unclear)
 → 2 (minimal bug requirements) → STOP
 → 3 (fix plan + verification design)
    → handoff.md CREATED; status.json updated
-→ 4 (smallest safe patch)
+→ 4 (no red run yet → stop and ask; confirm the cause → failing regression test → smallest safe patch)
    → handoff.md UPDATED on interrupt
-→ 5 (runtime evidence + graph update if graph exists)
+→ 5 (run the original reproduction again → repro-after.txt; graph update if graph exists)
 → 6 (QA gate)
 → 7 (handoff.md FINALIZED)
 ```
