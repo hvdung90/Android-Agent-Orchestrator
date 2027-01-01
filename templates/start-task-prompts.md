@@ -206,6 +206,8 @@ Environment:
 - App version/build: <value or unknown>
 - Device/OS: <value or unknown>
 - Account/state: <value or none>
+- How often: <every time, or failures / runs>
+- Last version without the bug: <value or unknown>
 
 Evidence:
 - Logs: <path/link or none>
@@ -214,6 +216,7 @@ Evidence:
 - Local docs: docs/ai/inputs/<file>.md or none
 
 Constraints:
+- Follow refs/bug-investigation.md: reproduce before any fix; run the original steps again after it.
 - Keep the patch minimal.
 - Do not refactor unrelated code.
 - Preserve existing behavior outside the repro path.

@@ -226,6 +226,29 @@ class DeliveryWorkflowTests(LintFixture):
         self.assert_flagged("delivery-workflow:", "refs/stage-contracts.md:")
 
 
+class BugInvestigationTests(LintFixture):
+    """Every mode reaches one bug process; its hard rules cannot be dropped quietly."""
+
+    def assert_each_is_guarded(self, pairs):
+        for rel, needle in pairs:
+            with self.subTest(rel=rel, needle=needle):
+                original = self.read(rel)
+                self.assertEqual(original.count(needle), 1, "a guarded phrase must occur once")
+                self.write(rel, original.replace(needle, "removed"))
+                self.assert_flagged("bug-investigation:", rel + ":")
+                self.write(rel, original)
+
+    def test_entry_points_must_link_the_process(self):
+        self.assert_each_is_guarded(lint.BUG_LINKS)
+
+    def test_hard_rules_must_stay(self):
+        self.assert_each_is_guarded([(lint.BUG_DOC, rule) for rule in lint.BUG_RULES])
+
+    def test_missing_file_is_flagged(self):
+        os.remove(self.path("refs/bug-investigation.md"))
+        self.assert_flagged("bug-investigation:", "refs/bug-investigation.md:")
+
+
 class ModeConsistencyTests(LintFixture):
     """A rule that names an artifact FAST does not produce must say so, and
     STANDARD / GOVERNED share one recorded plan approval."""

@@ -72,6 +72,8 @@ Policy enabled on the base branch · `AAO_RUN_MODE=auto` · `run_mode: auto` · 
 
 CI repeats only the diff rules, from the base branch. It cannot see approvals, fix rounds or local evidence; those stay the agent's own statement until a human reviews the PR.
 
+For a bug fix, `push` does not read the bug record. The agent must not call it while the original reproduction is not PASS (`refs/bug-investigation.md` § 6).
+
 ### Order at the end of a task
 
 Evidence belongs to one commit, so every later commit makes it stale. In `auto`:

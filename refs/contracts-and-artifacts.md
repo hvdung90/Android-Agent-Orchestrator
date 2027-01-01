@@ -1057,6 +1057,7 @@ Required:
 - `kotlin_static_analysis_pass` collected for every Kotlin product-code change,
 - Active architecture-map tool update run if `graph_impact ≥ medium`,
 - acceptance coverage checked,
+- defect fix: `evidence/bug-record.md` has the result of the original reproduction; NOT_RUN or BLOCKED names its owner and follows `refs/bug-investigation.md` § 6,
 - `module_impact_chain.build_order` modules all built successfully (if module_impact_chain present),
 - all required rows from `regression_test_matrix` and `quality_gate_plan` have evidence or an explicit blocker/deferred follow-up.
 

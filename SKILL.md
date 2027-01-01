@@ -22,6 +22,7 @@ metadata:
     - refs/stage-contracts.md
     - refs/compliance-policy.md
     - refs/playbooks.md
+    - refs/bug-investigation.md
     - refs/team-docs.md
     - refs/android-cli-compatibility.md
 ---
@@ -468,6 +469,7 @@ Every `→ Load refs/...` pointer scattered through the stages above, in one pla
 | Stage 0 | `refs/clarification-workflow.md` § Source integrations | source mode (A/B/C) derivation |
 | Stage 1 | `refs/stage-contracts.md` § Stage 1 | typed input/output contract |
 | Stage 1, if `graph_impact ≥ medium` or multi-module | `refs/sub-agents.md` | Gradle Module Impact Analyzer |
+| A task that fixes a defect, from Stage 0, every mode | `refs/bug-investigation.md` | reproduce first, test hypotheses, re-run the original case |
 | Stage 1.5, if not AUTO-SKIP | `refs/clarification-workflow.md` | full sequence, exit criteria, clarity scoring |
 | Stage 2 | `refs/contracts-and-artifacts.md` | requirements schema, Gate D criteria |
 | Stage 2.5 | `refs/contracts-and-artifacts.md` | ADR-lite schema, Decision Ownership matrix |

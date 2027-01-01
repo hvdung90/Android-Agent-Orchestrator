@@ -28,6 +28,8 @@ that has already happened at least once (see docs review AOO-004/016/019/020):
                             case; plan_approval in standard and governed
  12. run mode             — ADR-0003: `auto` is opt-in, never the default, pushes
                             only through auto_run.py, and ships disabled
+ 13. bug investigation    — every mode links refs/bug-investigation.md and its
+                            hard rules stay
 
 A line may mention a retired path only when it also contains the word
 "legacy" (migration guidance). CHANGELOG and docs/*Review* files are history
@@ -537,6 +539,38 @@ def check_run_mode(root: str) -> Iterable[Finding]:
             yield Finding(path, 0, "run-mode: missing autonomous-mode rule", needle)
 
 
+BUG_DOC = "refs/bug-investigation.md"
+# (file, phrase that occurs once there), so losing one rule cannot hide behind another mention.
+BUG_LINKS: Tuple[Tuple[str, str], ...] = (
+    ("SKILL.md", "| A task that fixes a defect, from Stage 0, every mode | `refs/bug-investigation.md`"),
+    ("workflows/fast.md", "**Fixing a bug?** Load `refs/bug-investigation.md`"),
+    ("refs/playbooks.md", "Follow `refs/bug-investigation.md`"),
+    ("refs/stage-contracts.md", "before the first fix (refs/bug-investigation.md)"),
+    ("refs/stage-contracts.md", "never PASS (refs/bug-investigation.md § 6)"),
+    ("refs/contracts-and-artifacts.md", "follows `refs/bug-investigation.md` § 6"),
+    ("templates/start-task-prompts.md", "Follow refs/bug-investigation.md"),
+)
+BUG_RULES = ("**No red run, no fix.**", "record failures / runs", "before the first fix.",
+             "stay in a separate `git worktree`", "same command, same conditions",
+             "3 ÷ the old failure rate", "Fewer clean runs are NOT_RUN", "has no `AAO-DEBUG` line",
+             "Do not `push`; `ask` instead")
+
+
+def check_bug_investigation(root: str) -> Iterable[Finding]:
+    """A defect is reproduced before the fix and the original case runs again after it."""
+    for path, needle in BUG_LINKS:
+        if needle not in "\n".join(read_lines(os.path.join(root, path))):
+            yield Finding(path, 0, "bug-investigation: must point to " + BUG_DOC, needle)
+    doc = os.path.join(root, BUG_DOC)
+    if not os.path.isfile(doc):
+        yield Finding(BUG_DOC, 0, "bug-investigation: file missing", "")
+        return
+    text = "\n".join(read_lines(doc))
+    for rule in BUG_RULES:
+        if rule not in text:
+            yield Finding(BUG_DOC, 0, "bug-investigation: rule missing", rule)
+
+
 COMPLIANCE_DOC = "refs/compliance-policy.md"
 CONTRACTS_DOC = "refs/contracts-and-artifacts.md"
 STAGES_DOC = "refs/stage-contracts.md"
@@ -650,7 +684,7 @@ CHECKS: Tuple[Callable[[str], Iterable[Finding]], ...] = (
     check_stage_ids, check_ref_tier, check_readiness_scope, check_source_mode_inputs,
     check_skipped_stage, check_read_phase_git, check_team_docs_lifecycle,
     check_tdd_exemptions, check_fast_path, check_single_session_schema, check_model_routing,
-    check_delivery_workflow, check_run_mode, check_mode_consistency, check_versions, check_task_graph, check_evidence_contract,
+    check_delivery_workflow, check_run_mode, check_bug_investigation, check_mode_consistency, check_versions, check_task_graph, check_evidence_contract,
 )
 
 
