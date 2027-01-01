@@ -1,6 +1,6 @@
 # Optional UI scenario tests (mobile-runner)
 
-_Skill version: 6.4.0 — update this when SKILL.md bumps a minor or major version._
+_Skill version: 6.5.0 — update this when SKILL.md bumps a minor or major version._
 
 Off by default. It adds evidence for a UI acceptance criterion with
 [mobile-runner](https://github.com/nassim-arifette/mobile-runner), a separate

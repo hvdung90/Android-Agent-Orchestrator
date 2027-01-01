@@ -1,6 +1,6 @@
 # Android Agent Orchestrator
 
-_Current skill version: 6.4.0_
+_Current skill version: 6.5.0_
 
 > **A meta-skill for Android projects.**  
 > Audit the tooling. Read the architecture map. Clarify the task. Approve requirements. Then code with one owner.

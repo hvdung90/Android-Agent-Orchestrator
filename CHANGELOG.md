@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v6.5.0
 
 **Less to read per task**
 - `SKILL.md` keeps what every task needs: modes, triggers, hard rules and what to read. Stages, plan approval, waiting rules, telemetry and model routing moved to the new `workflows/standard.md`; a `fast` task no longer reads them.
