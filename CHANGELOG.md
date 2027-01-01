@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**Less to read per task**
+- `SKILL.md` keeps what every task needs: modes, triggers, hard rules and what to read. Stages, plan approval, waiting rules, telemetry and model routing moved to the new `workflows/standard.md`; a `fast` task no longer reads them.
+- Long refs are read by section, never whole (except ref tier FULL). Every stage names the sections it needs, and `scripts/read_section.py` prints them without being fooled by headings inside code blocks.
+- Moved without changing the rules: the `auto` rules to `docs/autonomous-mode.md § Rules for the agent`, team-docs rules 11–14 in full to `refs/team-docs.md § Always-on rules`, the directory layout to `refs/contracts-and-artifacts.md`.
+- Removed as duplicates: the minimal operating algorithm, the provisioning mode table and the second ref-load schedule.
+- The linter caps the size of `SKILL.md` and checks that every `file § section` pointer names a real section; the broken ones are fixed.
+
 ## v6.4.0
 
 - **Bug fixes follow one process in every mode** (`refs/bug-investigation.md`):

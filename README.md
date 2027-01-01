@@ -84,7 +84,7 @@ Stage  7  Finalization          ADR status, impact closure, task summary, artifa
 
 The agent **stops at Stage 2 and Stage 2.5** and will not write code without your explicit approval.
 
-Stage 7 always runs the task artifact integrity check. The heavier skill drift check runs only when orchestration files such as `SKILL.md`, `refs/**`, `templates/**`, `docs/FLOW.md`, or `CHANGELOG.md` changed.
+Stage 7 always runs the task artifact integrity check. The heavier skill drift check runs only when orchestration files such as `SKILL.md`, `workflows/**`, `refs/**`, `templates/**`, `docs/FLOW.md`, or `CHANGELOG.md` changed.
 
 Android CLI commands are discovered at Stage -1 and cached in `tooling-cache.json`; unsupported commands must use the documented fallback matrix. When `TEAM_DOCS_PATH` is active, Stage -1 reads `active-tasks/<repo>/locks.json` first (coordination mode) and opens markdown boards only when needed.
 
@@ -165,11 +165,13 @@ templates/
 ├── tooling_preflight.py          ← preflight core: one implementation, Markdown or --json
 └── team_docs_sync.py            ← team-docs git sync: read (no checkout changes) / begin / commit-push
 workflows/
+├── standard.md                   ← STANDARD / GOVERNED path: stages -1 to 8, approvals, model routing
 └── fast.md                       ← self-contained FAST path (LIGHT tier): what to do, when to escalate
 examples/
 └── preflight-report.example.md   ← filled example with auth section
 scripts/
 ├── lint-contracts.py             ← contract drift lint (paths, field names, version headers)
+├── read_section.py               ← print one section of a long ref instead of reading all of it
 ├── auto_run.py                   ← dev/auto run mode: save, restore, ask, guarded push (docs/autonomous-mode.md)
 ├── auto_policy.py                ← autonomous policy and diff rules, also run in the app's CI
 ├── auto_state.py                 ← durable task state on a side branch

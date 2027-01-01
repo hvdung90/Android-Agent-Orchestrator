@@ -11,8 +11,8 @@ approval; it says what Stages 0–7 must prove for a bug. Adapted from
 command or one written procedure has been run and has shown the reported symptom.
 
 **Wrong static value?** When the wrong text, colour or size is visible in the source
-and the fix fits `resource-presentation` in `refs/compliance-policy.md § TDD exemption
-table`, the red evidence is the file and line beside the expected value from the AC.
+and the fix fits `resource-presentation` in
+`refs/compliance-policy.md § TDD exemption table`, the red evidence is the file and line beside the expected value from the AC.
 After the fix, record the same lookup plus that row's replacement evidence, and skip
 steps 2–6.
 

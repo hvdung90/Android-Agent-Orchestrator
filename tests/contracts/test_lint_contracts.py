@@ -86,8 +86,8 @@ class TaskGraphContractTests(LintFixture):
         self.assert_flagged("evidence:", "refs/stage-contracts.md:")
 
     def test_missing_delivery_integration_reference(self):
-        self.replace("SKILL.md", "`scripts/delivery.py`", "`removed-helper`")
-        self.assert_flagged("evidence:", "SKILL.md:")
+        self.replace("workflows/standard.md", "`scripts/delivery.py`", "`removed-helper`")
+        self.assert_flagged("evidence:", "workflows/standard.md:")
 
     def test_missing_evidence_contract(self):
         self.replace("refs/contracts-and-artifacts.md", "### Optional local JUnit evidence", "### Removed")
@@ -301,8 +301,8 @@ class ModeConsistencyTests(LintFixture):
         self.assert_flagged("mode-consistency:", "refs/stage-contracts.md:")
 
     def test_plan_approval_section_required(self):
-        self.replace("SKILL.md", "### Plan approval", "### Plans")
-        self.assert_flagged("mode-consistency:", "SKILL.md:")
+        self.replace("workflows/standard.md", "## Plan approval", "## Plans")
+        self.assert_flagged("mode-consistency:", "workflows/standard.md:")
 
     def test_missing_checked_section_is_flagged(self):
         self.replace("refs/compliance-policy.md", "## 3. What can never be bypassed", "## 3. Absolute rules")
@@ -597,13 +597,76 @@ class ModelRoutingTests(LintFixture):
         self.assert_clean()
 
     def test_step_up_outside_governed_is_flagged(self):
-        self.replace("SKILL.md", "| 4 Implementation | code, Android TDD | `default` |",
+        self.replace("workflows/standard.md", "| 4 Implementation | code, Android TDD | `default` |",
                      "| 4 Implementation | code, Android TDD | `deep-reasoning` |")
-        self.assert_flagged("model-routing", "SKILL.md:")
+        self.assert_flagged("model-routing", "workflows/standard.md:")
 
     def test_routing_section_required(self):
-        self.replace("SKILL.md", "## Model routing", "## Models")
-        self.assert_flagged("model-routing", "SKILL.md:")
+        self.replace("workflows/standard.md", "## Model routing", "## Models")
+        self.assert_flagged("model-routing", "workflows/standard.md:")
+
+
+class ContextBudgetTests(LintFixture):
+    """SKILL.md is read by every task, so it stays small; long refs are read by
+    section, so every section pointer must name a real section."""
+
+    def test_repository_is_clean(self):
+        self.assert_clean()
+
+    def test_oversized_skill_is_flagged(self):
+        self.append("SKILL.md", "x" * lint.SKILL_MAX_BYTES)
+        self.assert_flagged("context-budget", "SKILL.md:")
+
+    def test_standard_workflow_is_required(self):
+        os.remove(self.path("workflows/standard.md"))
+        self.assert_flagged("context-budget", "workflows/standard.md:")
+
+    def test_skill_must_route_to_standard_workflow(self):
+        self.write("SKILL.md", self.read("SKILL.md").replace("workflows/standard.md", "workflows/other.md"))
+        self.assert_flagged("context-budget", "SKILL.md:")
+
+    def test_read_by_section_rule_is_required(self):
+        self.replace("SKILL.md", "**Read long refs by section.**", "**Read refs.**")
+        self.assert_flagged("context-budget", "SKILL.md:")
+
+    def test_pointer_to_missing_section_is_flagged(self):
+        self.append("workflows/fast.md", "See `refs/team-docs.md § No such part`.")
+        self.assert_flagged("section-pointer", "workflows/fast.md:")
+
+    def test_unquoted_pointer_to_missing_section_is_flagged(self):
+        for name in ("Stage 9", "Stage Bogus", "Gate"):
+            with self.subTest(name=name):
+                original = self.read("workflows/fast.md")
+                self.append("workflows/fast.md", f"See refs/stage-contracts.md § {name}.")
+                self.assert_flagged("section-pointer", "workflows/fast.md:")
+                self.write("workflows/fast.md", original)
+
+    def test_every_team_docs_section_stays_reachable(self):
+        """team-docs is never read whole, so each section needs a pointer."""
+        rules = self.read("refs/team-docs.md")
+        background = ("Hybrid model", "When active", "Always-on rules", "TEAM_DOCS_MODE", "Zone structure")
+        for s in lint.sections(rules.splitlines()):
+            if s.level == 2 and not s.title.startswith(background):
+                with self.subTest(section=s.title):
+                    self.assertIn("refs/team-docs.md § " + s.title.split(" (")[0], rules)
+
+    def test_renamed_section_flags_its_pointers(self):
+        self.replace("refs/contracts-and-artifacts.md", "## Evidence Gate Matrix", "## Proof table")
+        self.assert_flagged("section-pointer", "workflows/fast.md:")
+
+    def test_numbered_bold_and_path_sections_resolve(self):
+        self.append("workflows/fast.md", "See `refs/team-docs.md § Push scope`, `refs/bug-investigation.md` § 6 "
+                    "and `refs/contracts-and-artifacts.md § execution.md`.")
+        self.assert_clean()
+
+    def test_auto_rules_must_stay_in_autonomous_doc(self):
+        self.replace("docs/autonomous-mode.md", "## Rules for the agent", "## Notes")
+        self.assert_flagged("run-mode", "docs/autonomous-mode.md:")
+
+    def test_team_rules_must_stay_in_team_docs(self):
+        self.replace("refs/team-docs.md", "## Always-on rules", "## Notes")
+        self.assert_flagged("section-pointer", "SKILL.md:")
+
 
 if __name__ == "__main__":
     unittest.main()

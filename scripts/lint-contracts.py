@@ -30,6 +30,9 @@ that has already happened at least once (see docs review AOO-004/016/019/020):
                             only through auto_run.py, and ships disabled
  13. bug investigation    — every mode links refs/bug-investigation.md and its
                             hard rules stay
+ 14. context budget       — SKILL.md stays small and routes to workflows/fast.md
+                            or workflows/standard.md; every `file § section`
+                            pointer names a section that exists
 
 A line may mention a retired path only when it also contains the word
 "legacy" (migration guidance). CHANGELOG and docs/*Review* files are history
@@ -43,8 +46,9 @@ import glob
 import os
 import re
 import sys
+from read_section import find, names, sections
 from task_graph import GraphError, read_plan
-from typing import Callable, Iterable, List, NamedTuple, Optional, Tuple
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 
 class Finding(NamedTuple):
@@ -75,6 +79,11 @@ def scanned_files(root: str) -> List[str]:
 def read_lines(path: str) -> List[str]:
     with open(path, encoding="utf-8") as f:
         return f.read().splitlines()
+
+
+def lines_or_empty(root: str, path: str) -> List[str]:
+    full = os.path.join(root, path)
+    return read_lines(full) if os.path.isfile(full) else []
 
 
 def rel(root: str, path: str) -> str:
@@ -346,6 +355,7 @@ def check_tdd_exemptions(root: str) -> Iterable[Finding]:
 
 MICRO_MODE = re.compile(r"\bmicro\b", re.I)
 FAST_DOC = "workflows/fast.md"
+STANDARD_DOC = "workflows/standard.md"
 FAST_DOC_MAX_BYTES = 12000
 DOC_PATH = re.compile(r"`((?:refs|templates|scripts|workflows|docs)/[^`\s]+?)`")
 REQUIRED_TRIGGERS = ("Ads SDK / mediation", "Paywall / subscription UI")
@@ -448,26 +458,27 @@ def check_model_routing(root: str) -> Iterable[Finding]:
             if OTHER_HOST.search(line) and "not supported" not in low and "unsupported" not in low:
                 yield Finding(rel_path, no, "model-routing: Claude Code only (ADR-0001); other hosts "
                               "may only be mentioned as not supported", line.strip())
-    lines = read_lines(os.path.join(root, "SKILL.md"))
+    standard = os.path.join(root, STANDARD_DOC)
+    lines = read_lines(standard) if os.path.isfile(standard) else []
     routing = section(lines, "## Model routing", "## ")
     if not routing:
-        yield Finding("SKILL.md", 0, "model-routing: `## Model routing` section missing", "")
+        yield Finding(STANDARD_DOC, 0, "model-routing: `## Model routing` section missing", "")
         return
     text = "\n".join(l for _, l in routing)
     for tier in MODEL_TIERS:
         if tier not in text:
-            yield Finding("SKILL.md", routing[0][0], f"model-routing: tier {tier} not defined", "")
+            yield Finding(STANDARD_DOC, routing[0][0], f"model-routing: tier {tier} not defined", "")
     for no, line in routing:
         cells = [c.strip() for c in line.split("|")]
         is_stage_row = len(cells) > 4 and (cells[1][:1].isdigit() or cells[1].startswith("-1"))
         if is_stage_row:
             tier = cells[3]
             if "deep-reasoning" in tier:
-                yield Finding("SKILL.md", no, "model-routing: the default tier column must be "
+                yield Finding(STANDARD_DOC, no, "model-routing: the default tier column must be "
                               "`default`; step up only in the governed column", line.strip())
             step_up = cells[4]
             if "deep-reasoning" in step_up and "governed" not in step_up:
-                yield Finding("SKILL.md", no, "model-routing: `deep-reasoning` only when `governed`",
+                yield Finding(STANDARD_DOC, no, "model-routing: `deep-reasoning` only when `governed`",
                               line.strip())
 
 
@@ -532,10 +543,14 @@ def check_run_mode(root: str) -> Iterable[Finding]:
         ("SKILL.md", "only through `scripts/auto_run.py`"),
         ("refs/contracts-and-artifacts.md", '"run_mode": "dev | auto",  // absent = dev'),
         ("refs/stage-contracts.md", "`run_mode: auto` the limit is never raised"),
+        ("SKILL.md", "docs/autonomous-mode.md"),
+        ("docs/autonomous-mode.md", "## Rules for the agent"),
+        ("docs/autonomous-mode.md", "A chat reply is an answer, never an approval."),
+        ("docs/autonomous-mode.md", "Never push another way."),
         ("workflows/fast.md", "SKILL.md § Run mode"),
         ("templates/autonomous/autonomous.json", '"enabled": false'),
     ):
-        if needle not in "\n".join(read_lines(os.path.join(root, path))):
+        if needle not in "\n".join(lines_or_empty(root, path)):
             yield Finding(path, 0, "run-mode: missing autonomous-mode rule", needle)
 
 
@@ -559,7 +574,7 @@ BUG_RULES = ("**No red run, no fix.**", "record failures / runs", "before the fi
 def check_bug_investigation(root: str) -> Iterable[Finding]:
     """A defect is reproduced before the fix and the original case runs again after it."""
     for path, needle in BUG_LINKS:
-        if needle not in "\n".join(read_lines(os.path.join(root, path))):
+        if needle not in "\n".join(lines_or_empty(root, path)):
             yield Finding(path, 0, "bug-investigation: must point to " + BUG_DOC, needle)
     doc = os.path.join(root, BUG_DOC)
     if not os.path.isfile(doc):
@@ -580,7 +595,7 @@ FAST_SCOPED: Tuple[Tuple[str, str, str, "re.Pattern[str]"], ...] = (
     (COMPLIANCE_DOC, "## 3. What can never be bypassed", "## 4.",
      re.compile(PLAN_OR_HANDOFF.pattern + r"|Gate D|Task Changelog|Impact closure")),
     (COMPLIANCE_DOC, "## 5. Stage order enforcement", "## 6.", PLAN_OR_HANDOFF),
-    (CONTRACTS_DOC, "### Artifact Integrity Check", "### Skill Drift Check", PLAN_OR_HANDOFF),
+    (CONTRACTS_DOC, "#### Artifact Integrity Check", "#### Skill Drift Check", PLAN_OR_HANDOFF),
     (CONTRACTS_DOC, "### Gate E — Design ready", "### Gate E.5", PLAN_OR_HANDOFF),
     (STAGES_DOC, "## Stage 3 —", "## Stage 4", re.compile(r"^\s+- .*(?:" + PLAN_OR_HANDOFF.pattern + ")")),
     (STAGES_DOC, "## Stage 4 —", "## Stage 5", re.compile(r"^\s+- .*(?:" + PLAN_OR_HANDOFF.pattern + ")")),
@@ -599,10 +614,11 @@ def check_mode_consistency(root: str) -> Iterable[Finding]:
         for no, line in lines:
             if pattern.search(line) and "fast" not in line.lower():
                 yield Finding(path, no, "mode-consistency: say how this applies in `fast`", line.strip())
-    if "### Plan approval" not in read_lines(os.path.join(root, "SKILL.md")):
-        yield Finding("SKILL.md", 0, "mode-consistency: `### Plan approval` section missing", "")
+    if "## Plan approval" not in lines_or_empty(root, STANDARD_DOC):
+        yield Finding(STANDARD_DOC, 0, "mode-consistency: `## Plan approval` section missing", "")
     stage4 = section(read_lines(os.path.join(root, STAGES_DOC)), "## Stage 4 —", "## Stage 5")
-    if not any("plan_approval" in l and "standard" in l and "governed" in l for _, l in stage4):
+    gate = [re.sub(r"workflows/\S+", "", l) for _, l in stage4]  # the file name is not the mode
+    if not any("plan_approval" in l and "standard" in l and "governed" in l for l in gate):
         yield Finding(STAGES_DOC, stage4[0][0] if stage4 else 0,
                       "mode-consistency: Stage 4 needs plan_approval in standard and governed", "")
 
@@ -641,10 +657,10 @@ def check_task_graph(root: str) -> Iterable[Finding]:
         ("refs/contracts-and-artifacts.md", "#### Optional task graph"),
         ("refs/contracts-and-artifacts.md", "aao-task-graph/1"),
         ("refs/contracts-and-artifacts.md", "**Backward compatibility:**"),
-        ("SKILL.md", "scripts/task_graph.py"),
+        (STANDARD_DOC, "scripts/task_graph.py"),
         ("refs/stage-contracts.md", "scripts/task_graph.py"),
     ):
-        if needle not in "\n".join(read_lines(os.path.join(root, path))):
+        if needle not in "\n".join(lines_or_empty(root, path)):
             yield Finding(path, 0, "task-graph: missing contract reference", needle)
     for path in sorted(glob.glob(os.path.join(root, "examples/task-graph/*.md"))):
         try:
@@ -658,10 +674,10 @@ def check_evidence_contract(root: str) -> Iterable[Finding]:
     for path, needle in (
         ("refs/contracts-and-artifacts.md", "### Optional local JUnit evidence"),
         ("refs/contracts-and-artifacts.md", "aao-junit-evidence/1"),
-        ("SKILL.md", "scripts/evidence.py"),
+        (STANDARD_DOC, "scripts/evidence.py"),
         ("refs/stage-contracts.md", "scripts/evidence.py run"),
         ("refs/contracts-and-artifacts.md", "check_records"),
-        ("SKILL.md", "scripts/delivery.py"),
+        (STANDARD_DOC, "scripts/delivery.py"),
         ("refs/stage-contracts.md", "scripts/delivery.py"),
         ("SKILL.md", "scripts/resume.py"),
         ("refs/stage-contracts.md", "full_stage_integrity_verified"),
@@ -671,12 +687,48 @@ def check_evidence_contract(root: str) -> Iterable[Finding]:
         ("refs/stage-contracts.md", "#### Fix-round limit"),
         ("workflows/fast.md", "failed_fix_rounds"),
         ("refs/contracts-and-artifacts.md", '"failed_fix_rounds"'),
-        ("SKILL.md", "scripts/android_verify.py"),
+        (STANDARD_DOC, "scripts/android_verify.py"),
         ("refs/android-cli-compatibility.md", "scripts/android_verify.py"),
         ("refs/contracts-and-artifacts.md", "attachment_hashes"),
     ):
-        if needle not in "\n".join(read_lines(os.path.join(root, path))):
+        if needle not in "\n".join(lines_or_empty(root, path)):
             yield Finding(path, 0, "evidence: missing optional contract reference", needle)
+
+
+SKILL_MAX_BYTES = 18000
+# `file § name` closed by a backtick is exact; without one, prose may follow the name.
+SECTION_POINTER = re.compile(r"((?:refs|workflows|docs)/[\w./-]+\.md|SKILL\.md)(`?)\s*§\s*([^`│|;]+)(`?)")
+
+
+def pointer_resolves(lines: List[str], pointer: str, exact: bool) -> bool:
+    if exact:
+        return find(lines, pointer) is not None
+    known = {name for s in sections(lines) for name in names(s.title)}
+    words = re.split(r"[,)]|\.\s", pointer)[0].strip(" .:").lower().split()
+    return any(" ".join(words[:n]).strip(" .:") in known for n in range(len(words), 0, -1))
+
+
+def check_context_budget(root: str) -> Iterable[Finding]:
+    """Every task reads SKILL.md, so it stays small and routes to one workflow
+    file; long refs are read by section, so each pointer names a real section."""
+    size = os.path.getsize(os.path.join(root, "SKILL.md"))
+    if size > SKILL_MAX_BYTES:
+        yield Finding("SKILL.md", 0, f"context-budget: {size} bytes > {SKILL_MAX_BYTES}; move what only "
+                      f"some tasks need to {STANDARD_DOC} or a ref", "")
+    skill = "\n".join(read_lines(os.path.join(root, "SKILL.md")))
+    for needle in ("**Read long refs by section.**", f"`{STANDARD_DOC}`", f"`{FAST_DOC}`"):
+        if needle not in skill:
+            yield Finding("SKILL.md", 0, "context-budget: reading rule or workflow route missing", needle)
+    if not os.path.isfile(os.path.join(root, STANDARD_DOC)):
+        yield Finding(STANDARD_DOC, 0, "context-budget: file missing", "")
+    targets: Dict[str, List[str]] = {}
+    for path in scanned_files(root) + [os.path.join(root, "docs/autonomous-mode.md")]:
+        for no, line in enumerate(lines_or_empty(root, rel(root, path)), 1):
+            for target, closed, pointer, end in SECTION_POINTER.findall(line):
+                if target not in targets:
+                    targets[target] = lines_or_empty(root, target)
+                if not pointer_resolves(targets[target], pointer.strip(), bool(end) and not closed):
+                    yield Finding(rel(root, path), no, f"section-pointer: {target} has no such section", pointer)
 
 
 CHECKS: Tuple[Callable[[str], Iterable[Finding]], ...] = (
@@ -684,7 +736,8 @@ CHECKS: Tuple[Callable[[str], Iterable[Finding]], ...] = (
     check_stage_ids, check_ref_tier, check_readiness_scope, check_source_mode_inputs,
     check_skipped_stage, check_read_phase_git, check_team_docs_lifecycle,
     check_tdd_exemptions, check_fast_path, check_single_session_schema, check_model_routing,
-    check_delivery_workflow, check_run_mode, check_bug_investigation, check_mode_consistency, check_versions, check_task_graph, check_evidence_contract,
+    check_delivery_workflow, check_run_mode, check_bug_investigation, check_mode_consistency, check_versions, check_task_graph,
+    check_evidence_contract, check_context_budget,
 )
 
 

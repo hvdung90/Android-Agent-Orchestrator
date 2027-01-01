@@ -58,6 +58,15 @@ python3 scripts/auto_run.py push --repo . --task APP-42
 
 Exit 0 means done or allowed, 1 means held with the reasons listed, 2 means it could not run. Stop on 1 and 2.
 
+## Rules for the agent
+
+In `auto`, on top of `SKILL.md` and the workflow file for the mode:
+
+1. Start with `restore` when the task has a state branch; otherwise create the work branch at Stage 0 and set `branch` then. A restored session with `run_mode: dev` belongs to a Dev: stop. `save` after every stage, after every failed fix round and before every stop.
+2. Implement `fast` tasks only, with `approval_source: jira:<KEY>@<updated-timestamp>` and `fast_checks` recorded before the first edit. A `standard` or `governed` task stops after `implementation-plan.md`; a Dev takes over.
+3. Every "stop and ask" in this pack becomes `ask` → `save` → send once → `sent` → `save` → end the run. A chat reply is an answer, never an approval.
+4. Finish in the order of § Order at the end of a task: summary, one commit, evidence for that commit, `save`, `auto_run.py push`. Open the PR as a draft, with the handoff drafted by `delivery.py`. On a hold: fix what is within the rules, otherwise ask. Never push another way.
+
 ### What `save` keeps
 
 - `.json`, `.jsonl`, `.md` and `.txt` files of the task, up to 1 MiB each. Logs, screenshots and JUnit reports are listed as omitted.

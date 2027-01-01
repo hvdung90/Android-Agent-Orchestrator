@@ -20,6 +20,7 @@ import statistics
 import subprocess
 import sys
 from datetime import datetime
+from read_section import find
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 SCHEMA = "aao-telemetry/1"
@@ -139,25 +140,12 @@ def read_pack_file(root: str, path: str, commit: Optional[str]) -> str:
         return f.read()
 
 
-def heading_level(line: str) -> int:
-    stripped = line.lstrip()
-    level = len(stripped) - len(stripped.lstrip("#"))
-    return level if level and stripped[level:level + 1] == " " else 0
-
-
 def section_text(content: str, section: str, path: str) -> str:
     lines = content.splitlines(keepends=True)
-    for i, line in enumerate(lines):
-        level = heading_level(line)
-        if level and line.strip().lstrip("#").strip() == section:
-            out = [line]
-            for nxt in lines[i + 1:]:
-                nxt_level = heading_level(nxt)
-                if nxt_level and nxt_level <= level:
-                    break
-                out.append(nxt)
-            return "".join(out)
-    raise UnknownPolicyFile(f"section '{section}' not found in {path}")
+    found = find(lines, section)
+    if found is None:
+        raise UnknownPolicyFile(f"section '{section}' not found in {path}")
+    return "".join(lines[found.start:found.end])
 
 
 def policy_bytes(reads: Sequence[Dict[str, Any]], root: str, commit: Optional[str]) -> int:

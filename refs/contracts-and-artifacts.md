@@ -4,6 +4,10 @@ _Skill version: 6.4.0 — update this when SKILL.md bumps a minor or major versi
 
 ---
 
+_Read by section, never whole: `python3 scripts/read_section.py refs/contracts-and-artifacts.md "<Section>"`; without a name it lists them._
+
+---
+
 ## Canonical artifacts
 
 Every AI-authored artifact starts with a contract header:
@@ -323,7 +327,7 @@ Exception: always include `feature_id`, `clarity_score`, `outcome`, `blocked`, `
 // Figma Reader never checks the target codebase for existing resources.
 
 // impact_assessment / regression_test_matrix / quality_gate_plan / follow_up_watchlist guidance:
-// Populated before Stage 2 for every code-touching task — see SKILL.md § Stage 1 for the precise definition
+// Populated before Stage 2 for every code-touching task — see refs/stage-contracts.md § Stage 1
 // (task types [E]-[J] / any task where change_type gets set). Task types [A]-[D] (Analyze, Bootstrap, Update
 // tools, Refresh graph) end after Stage -1 and never populate these fields.
 // direct_features are user-visible areas intentionally changed; indirect_features are flows that share state,
@@ -782,12 +786,9 @@ Every required row from `context-pack.json → kotlin_android_rule_checklist` mu
 
 If any completed task had a non-empty `kotlin_convention_scope`, also record its `kotlin_convention_check` tier (`agent | official_docs | skill_docs | general_knowledge`) per task — e.g. as a row or inline note; this is mandatory whenever the scope is non-empty (see § Kotlin/Android convention scope).
 
-Required Drift Check section — split into two parts with different applicability. Most tasks only run the first:
+Required Drift Check section — split into two parts with different applicability. Most tasks only run the first. Write `## Drift Check` in `execution.md` and copy the applicable checklist under it (`fast`: run the first one; no `execution.md` is needed).
 
-```markdown
-## Drift Check
-
-### Artifact Integrity Check (always MANDATORY, every task)
+#### Artifact Integrity Check (always MANDATORY, every task)
 
 - [ ] .project-orchestration/status.json exists and task entry is current
 - [ ] docs/ai/tasks/{task_id}/handoff.md exists and status matches session.json stage_status (fast: only if the owner changed or Stage 4 was interrupted)
@@ -802,7 +803,7 @@ Required Drift Check section — split into two parts with different applicabili
 - [ ] every required regression/security/performance row from context-pack appears in Impact Closure with evidence, blocker, or deferred follow-up (fast: rows from session.json["context"], one line in task-summary.md)
 - [ ] docs/ai/tasks/{task_id}/task-summary.md exists and includes impact summary, evidence summary, and follow-up watchlist
 
-### Skill Drift Check (MANDATORY only when this task modified the orchestrator skill's own files — `SKILL.md`, `refs/**`, `templates/**`, `docs/FLOW.md`, or `CHANGELOG.md`; otherwise AUTO-SKIP — write the skip to `skip-log.json`)
+#### Skill Drift Check (MANDATORY only when this task modified the orchestrator skill's own files — `SKILL.md`, `workflows/**`, `refs/**`, `templates/**`, `docs/FLOW.md`, or `CHANGELOG.md`; otherwise AUTO-SKIP — write the skip to `skip-log.json`)
 
 - [ ] README current version matches SKILL.md metadata.version
 - [ ] CHANGELOG latest version matches SKILL.md metadata.version
@@ -813,7 +814,6 @@ Required Drift Check section — split into two parts with different applicabili
 - [ ] no stale stage names
 - [ ] no invented command names
 - [ ] public repo version sync checked against installed/local skill when applicable
-```
 
 A normal Android product-repo task never touches this skill's own files, so Skill Drift Check AUTO-SKIPs for it — these ~9 checks only apply when the active task is editing the orchestrator skill itself (as opposed to using it).
 
@@ -962,6 +962,54 @@ At Stage 7, also set `summary_doc` once `task-summary.md` exists.
 
 ---
 
+## Directory layout
+
+```text
+.project-orchestration/                       ← gitignored
+├── status.json                               ← GLOBAL: project-level task index (all tasks)
+├── memory/
+│   ├── tooling-cache.json                    ← GLOBAL: Stage -1 cache
+│   ├── graph-stamp.json                      ← GLOBAL: graph staleness (repo-level, one per repo — not per task)
+│   └── retro-log.jsonl                       ← GLOBAL: append-only telemetry, one line per closed or abandoned task (best-effort)
+├── reports/
+│   └── preflight.md                          ← GLOBAL: Stage -1 result
+└── tasks/
+    └── {task_id}/                            ← e.g. ANDROID-42 | add-login-flow
+        ├── session.json                      ← task state + stage compliance log
+        ├── skip-log.json                     ← append-only audit of every skip/bypass
+        ├── reports/
+        │   └── execution.md                  ← Stage 5-6 evidence manifest + Gate log
+        └── evidence/
+            ├── logs/
+            └── screenshots/
+
+docs/ai/
+├── inputs/                                   ← GLOBAL: human-provided, never overwritten
+├── decisions/
+│   └── 0000-template.md                      ← GLOBAL ADR-lite template
+└── tasks/
+    └── {task_id}/
+        ├── discovery/
+        ├── clarification/
+        │   ├── context-pack.json
+        │   └── clarification-brief.md
+        ├── requirements/
+        ├── decisions/
+        ├── design/
+        ├── planning/
+        ├── testing/
+        ├── android-memo/
+        └── handoff.md                        ← generated at Stage 3; updated on interrupt
+
+graphify-out/
+.skills/
+.agent-auth.yaml                              ← gitignored; auto-created; contains all tokens
+```
+
+Team docs layout: `refs/team-docs.md § Zone structure`.
+
+---
+
 ## Stage gates
 
 ### Gate -1 — Tooling Preflight complete
@@ -1032,7 +1080,7 @@ Required when design-doc trigger is not met:
 
 Required (all modes, unless a line says otherwise):
 - `implementation-plan.md` exists with exact files, test commands, RED/GREEN/commit steps, no placeholders, within § Artifact budget (`fast`: no plan file — one TDD task, id = `task_id`),
-- `plan_approval` recorded in `standard` / `governed` (`SKILL.md § Plan approval`; not applicable in `fast`),
+- `plan_approval` recorded in `standard` / `governed` (`workflows/standard.md § Plan approval`; not applicable in `fast`),
 - Android memo exists if Android-specific,
 - approved or deferred ADR-lite linked if one was required,
 - single code owner selected,
@@ -1358,7 +1406,7 @@ In-progress task state — allows resume after an interruption.
   "pr_url": "https://github.com/org/repo/pull/123 | null",
   "requirements_approved": false,
   "independent_review": null,   // standard/governed: { "status": "done | pending_pr_review", "reviewer": "subagent | pr_reviewer", "verdict": "NO_BLOCKING_FINDINGS | CHANGES_REQUIRED | INCOMPLETE", "head_revision": "<sha>" }; fast: { "status": "not_required" }
-  "plan_approval": null,   // standard / governed: { "approver": "<standard: the Dev; governed: Tech Lead / delegated senior>", "approved_at": "<ISO>", "ref": "<Jira comment or PR link>" }; fast: null — SKILL.md § Plan approval
+  "plan_approval": null,   // standard / governed: { "approver": "<standard: the Dev; governed: Tech Lead / delegated senior>", "approved_at": "<ISO>", "ref": "<Jira comment or PR link>" }; fast: null — workflows/standard.md § Plan approval
   "approval_source": "human | jira:<KEY>@<updated-timestamp> | scope_confirmation | null",   // fast may use jira/scope_confirmation (SKILL.md § FAST approval); standard/governed: human
   "adr_required": false,
   "adr_status": "proposed | accepted | deferred | superseded | not_required | null",
@@ -1482,7 +1530,7 @@ Rules:
 
 **Path:** `.project-orchestration/memory/graph-stamp.json` — **GLOBAL**, not per-task. The graph itself is a repo-level artifact (one per repo, tied to `git rev-parse HEAD`), so its staleness stamp belongs beside `tooling-cache.json`, not duplicated under every `{task_id}/`. Read at Stage -1 by every task; written only by whichever task/stage rebuilds or updates the graph (Stage -1 bootstrap/refresh-graph, or Stage 5 when `graph_impact ≥ medium`).
 
-Metadata about the most recent Graphify run. **Graphify-only** — Understand-Anything has no separate stamp file; its freshness is checked directly from `.understand-anything/knowledge-graph.json` mtime (see SKILL.md § Architecture-map time-based staleness check).
+Metadata about the most recent Graphify run. **Graphify-only** — Understand-Anything has no separate stamp file; its freshness is checked directly from `.understand-anything/knowledge-graph.json` mtime.
 
 ```json
 {

@@ -264,7 +264,7 @@ class ContractConsistencyTests(unittest.TestCase):
             text = f.read()
         start = text.index("### `retro-log.jsonl` (telemetry)")
         self.assertIn("**Abandoned tasks.**", text[start:text.index("\n### ", start + 5)])
-        for path in ("SKILL.md", "workflows/fast.md", "refs/contracts-and-artifacts.md"):
+        for path in ("workflows/standard.md", "workflows/fast.md", "refs/contracts-and-artifacts.md"):
             with self.subTest(path=path), open(os.path.join(REPO, path), encoding="utf-8") as f:
                 self.assertIn("§ Abandoning a task", f.read())
         with open(os.path.join(REPO, "refs", "stage-contracts.md"), encoding="utf-8") as f:
