@@ -27,7 +27,7 @@ Three tiers: **MANDATORY**, **AUTO-SKIP** (condition-gated, no human needed), **
 | Stage 2.5 ADR-lite approval/deferral | **MANDATORY when ADR exists** | — |
 | Stage 3 `design/design-doc.md` | **MANDATORY when trigger met** | required if `workflow_mode=governed OR graph_impact≥medium OR ADR-lite was triggered`; otherwise AUTO-SKIP with trigger reason |
 | Stage 3 `implementation-plan.md` generation | **MANDATORY in standard/governed** — no placeholders (exact test command/method/path always required; exact code body required only in `governed` mode) | AUTO-SKIP when `workflow_mode = fast`: the change is one TDD task (task id = `task_id`); mode-defined form, no skip-log entry |
-| Stage 3 plan approval (`plan_approval`) | **MANDATORY in standard/governed** — Dev / Tech Lead per `SKILL.md § Plan approval` | not applicable when `workflow_mode = fast` (no plan) |
+| Stage 3 plan approval (`plan_approval`) | **MANDATORY in standard/governed** — Dev / Tech Lead per `workflows/standard.md § Plan approval` | not applicable when `workflow_mode = fast` (no plan) |
 | Stage 3 `handoff.md` generation | **MANDATORY when code_owner is confirmed** (standard/governed) | AUTO-SKIP when `workflow_mode = fast` unless the code owner changes (the Stage 4 interrupt row below still applies) |
 | Stage 3 Android memo | AUTO-SKIP when non-Android change | `change_type` ∉ {ui_change, database_change, network_change, architecture_change} AND no Android API mentioned |
 | Stage 3 Android Advisor convention consult | AUTO-SKIP when `kotlin_convention_scope` is empty | no mapped Affected Area touched AND no Kotlin file in scope |
@@ -67,7 +67,7 @@ Three tiers: **MANDATORY**, **AUTO-SKIP** (condition-gated, no human needed), **
 | Stage 7 `task-summary.md` | **MANDATORY for code-touching tasks** | — |
 | Stage 7 Artifact Integrity Check | **MANDATORY** | — |
 | Stage 7 telemetry line (`retro-log.jsonl`) | best-effort — **never blocks close**; a failed write is noted in `task-summary.md` | paths and counts only (`refs/contracts-and-artifacts.md § retro-log.jsonl`) |
-| Stage 7 Skill Drift Check | AUTO-SKIP when task did not touch skill's own files | task did not modify `SKILL.md`/`refs/**`/`templates/**`/`docs/FLOW.md`/`CHANGELOG.md` |
+| Stage 7 Skill Drift Check | AUTO-SKIP when task did not touch skill's own files | task did not modify `SKILL.md`/`workflows/**`/`refs/**`/`templates/**`/`docs/FLOW.md`/`CHANGELOG.md` |
 | Write session.json state transitions | **MANDATORY — never skippable** | — |
 | Write skip-log.json on any skip | **MANDATORY — never skippable** | — |
 | Update status.json on every stage transition | **MANDATORY — never skippable** | — |
@@ -139,7 +139,7 @@ Names the boundary already defined by the tiers above — no tier changes here, 
 4. An evidence-collection failure needing a defer decision (tool present but check failed — not simple tool absence, which AUTO-records per § Unavailable-tool record).
 5. An implementation decision with more than one reasonable interpretation that produces materially different behavior.
 
-It does not ask "should I continue?" between routine steps — see `SKILL.md` Stage 4 "Do not:" list.
+It does not ask "should I continue?" between routine steps.
 
 ---
 
@@ -264,7 +264,7 @@ Brackets `[]` = may be auto-skipped under conditions above. Stage 8 is bracketed
 - Design starts before Stage 2.5 Decision Gate is complete.
 - Implementation begins before code_owner is set in session.json.
 - Implementation begins before `implementation-plan.md` exists with no placeholders (Gate E; not applicable in `fast`, which has no plan file).
-- Implementation begins in `standard` / `governed` before `plan_approval` is recorded (`SKILL.md § Plan approval`).
+- Implementation begins in `standard` / `governed` before `plan_approval` is recorded (`workflows/standard.md § Plan approval`).
 - Product code is written for a task before RED evidence exists for that task (Gate E.5).
 - Spec-compliance review is skipped or run after quality review for any task.
 - Stage 5 closes without all required evidence items.

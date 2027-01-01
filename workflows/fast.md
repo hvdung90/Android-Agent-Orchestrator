@@ -4,7 +4,7 @@ _For `workflow_mode = fast` with `graph_impact = low` (ref tier LIGHT). Follow t
 
 FAST is for an isolated change with clear acceptance criteria: a UI or resource tweak, a single-file bug fix, an isolated logic fix — at most 2 files in one module. Everything that keeps the work safe still applies; only process paperwork is dropped.
 
-_No Dev in the session (`scripts/auto_run.py mode` prints `auto`)? Also follow `SKILL.md § Run mode`: `fast_checks` is required, and every "ask" below goes through `auto_run.py ask`._
+_No Dev in the session (`scripts/auto_run.py mode` prints `auto`)? Also follow `SKILL.md § Run mode` and `docs/autonomous-mode.md § Rules for the agent`: `fast_checks` is required, and every "ask" below goes through `auto_run.py ask`._
 
 ## Safety invariants — never dropped
 
@@ -15,11 +15,11 @@ _No Dev in the session (`scripts/auto_run.py mode` prints `auto`)? Also follow `
 - RED before product code, then GREEN — unless the diff fits a row of `refs/compliance-policy.md § TDD exemption table`.
 - Karpathy diff review before close.
 - `session.json` state written at every stage (`stage_id` + `stage_reached`), and the team-docs lock check when `TEAM_DOCS_PATH` is set.
-- Telemetry counters in `session.json.telemetry`: every skill-pack file or section you open (`policy_reads`, this file included), every stop for a human, the first product-code edit. Paths and counts only.
+- Telemetry counters in `session.json.telemetry`: every skill-pack file or section you open (`policy_reads`, this file included), every stop for a human, mode upgrades, stages per model tier, the first product-code edit. Paths and counts only.
 
 ## Escalation triggers
 
-Leave FAST — re-score as `standard` (an ADR trigger or a `SKILL.md § Governed triggers` item means `governed`) — as soon as the task or the diff touches any of these. Record the trigger in `session.json.mode_reasons` and `skip-log.json`, then continue with `SKILL.md` and the full refs.
+Leave FAST — re-score as `standard` (an ADR trigger or a `SKILL.md § Governed triggers` item means `governed`) — as soon as the task or the diff touches any of these. Record the trigger in `session.json.mode_reasons` and `skip-log.json`, then continue with `workflows/standard.md` from the current stage; write the artifacts FAST had dropped for the stages already passed.
 
 - Billing / in-app purchase
 - Auth / OAuth / account
@@ -48,11 +48,13 @@ bash templates/tooling-preflight.sh --cache-check   # cache_reusable: true → s
 bash templates/tooling-preflight.sh --json          # otherwise
 ```
 
-Write `.project-orchestration/reports/preflight.md`: `tooling_ready` from the script and the final `ready_for_stage_0` (= `tooling_ready` AND no task-level blocker). If `TEAM_DOCS_PATH` is set, read shared impacts and locks with `python3 templates/team_docs_sync.py read <TEAM_DOCS_PATH> <paths>` — never pull or rebase here; `lock_freshness: unknown` means no lock writes until the human agrees.
+`.agent-auth.yaml` missing → `refs/auth-bootstrap.md § Step 1`. Scan `.project-orchestration/tasks/*/session.json` for an interrupted session; if there is one → `refs/stage-contracts.md § Resume rule`. After a full run (no reusable cache), write `tooling-cache.json` as in `refs/provisioning-preflight.md § Memory write`.
+
+Write `.project-orchestration/reports/preflight.md`: `tooling_ready` from the script and the final `ready_for_stage_0` (= `tooling_ready` AND no task-level blocker). If `TEAM_DOCS_PATH` is set, read shared impacts and locks with `python3 templates/team_docs_sync.py read <TEAM_DOCS_PATH> <paths>` — never pull or rebase here; `lock_freshness: unknown` means no lock writes until the human agrees. What to read and when to stop on a conflict: `refs/team-docs.md § Always-on rules` and `refs/team-docs.md § Reads`.
 
 ### 0 · Intake
 
-Create `.project-orchestration/tasks/{task_id}/session.json` with `stage_id: "0_intake"`, `source_mode`, `task_brief` (the user's message as given), `brief_usable`, `preliminary_mode: "fast"`, `preliminary_ref_tier: "LIGHT"`, and the `preflight` block copied from `preflight.md`. If the brief has no goal or no testable acceptance criterion, stop and ask only for the missing parts.
+`task_id`: the Jira key, else a slug of the title, else the ISO date plus a short hash. Create `.project-orchestration/tasks/{task_id}/session.json` with `stage_id: "0_intake"`, `source_mode`, `task_brief` (the user's message as given), `brief_usable`, `preliminary_mode: "fast"`, `preliminary_ref_tier: "LIGHT"`, and the `preflight` block copied from `preflight.md`. If the brief has no goal or no testable acceptance criterion, stop and ask only for the missing parts.
 
 If `TEAM_DOCS_PATH` is in coordination mode, write the team task file and the locks now, with `status: planning` for the files likely to change (`refs/team-docs.md § Stage 0`).
 
@@ -94,7 +96,7 @@ If interrupted, write `handoff.md` and the interrupt state before stopping.
 
 ### 5 · Verify
 
-Collect the Evidence Gate Matrix items for the `change_type` (`refs/contracts-and-artifacts.md § Evidence Gate Matrix`), plus Kotlin static analysis when Kotlin product code changed. Report each item as PASS, FAIL, NOT_RUN or BLOCKED with the evidence path; a tool that is not installed is recorded as unavailable, never as PASS.
+Collect the Evidence Gate Matrix items for the `change_type` (`refs/contracts-and-artifacts.md § Evidence Gate Matrix` — the table only, `read_section.py --top`; open a sub-section below it when its case applies: no device, Kotlin code, a missing tool, a security or performance check), plus Kotlin static analysis when Kotlin product code changed. Report each item as PASS, FAIL, NOT_RUN or BLOCKED with the evidence path; a tool that is not installed is recorded as unavailable, never as PASS.
 
 ### 6 · Diff review
 

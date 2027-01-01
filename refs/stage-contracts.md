@@ -152,7 +152,7 @@ output_produces:
       overlap_score: "none | low | medium | high"
       explicit_continuation: true | false
       decision: "skip | read_full | ask_human"
-  - preliminary_ref_tier (LIGHT / MEDIUM / HEAVY / FULL) from preliminary_mode + source_mode, graph_impact assumed low until Stage 1 (SKILL.md § When to load refs)
+  - preliminary_ref_tier (LIGHT / MEDIUM / HEAVY / FULL) from preliminary_mode + source_mode, graph_impact assumed low until Stage 1 (SKILL.md § What to read)
   - preliminary_mode (fast / standard / governed) derived from task description and link presence
 
 state_on_complete:
@@ -204,7 +204,7 @@ output_produces:
   - module_impact_chain populated if graph_impact >= medium (Gradle Module Impact Analyzer)
   - .project-orchestration/tasks/{task_id}/skip-log.json appended if Gradle Module Impact Analyzer auto-skipped
   - workflow_mode (fast / standard / governed) finalized after checking SKILL.md § Escalation triggers; complexity_score and risk_score computed after all sources read
-  - ref_tier finalized (LIGHT / MEDIUM / HEAVY / FULL) from workflow_mode + source_mode + graph_impact per SKILL.md § When to load refs; if it is higher than preliminary_ref_tier, load the added refs before the next stage
+  - ref_tier finalized (LIGHT / MEDIUM / HEAVY / FULL) from workflow_mode + source_mode + graph_impact per SKILL.md § What to read; if it is higher than preliminary_ref_tier, load the added refs before the next stage
   - mode_reasons list written to context-pack.json
   - session.json updated: workflow_mode, complexity_score, risk_score, mode_reasons set
 
@@ -242,7 +242,7 @@ input_requires:
 
 guard_conditions:
   - skip if ALL: docs detailed, acceptance criteria testable, no conflicts, isolated change surface
-  - run if ANY trigger from SKILL.md § Stage 1.5 checklist fires
+  - run if ANY trigger from refs/clarification-workflow.md § Trigger conditions fires
 
 output_produces:
   - docs/ai/tasks/{task_id}/clarification/context-pack.json (complete)
@@ -403,7 +403,7 @@ output_produces:
   - kotlin_android_versions and kotlin_android_rule_checklist written to context-pack / implementation-plan when Kotlin product code is touched
   - docs/ai/tasks/{task_id}/android-memo/<task>.md (Android skills memo, if Android-specific — auto-skip written to skip-log if omitted)
   - docs/ai/tasks/{task_id}/handoff.md (generated when code_owner is confirmed; MANDATORY in standard / governed. AUTO-SKIP in fast unless the code owner changes)
-  - .project-orchestration/tasks/{task_id}/session.json: plan_approval recorded in standard / governed before Stage 4 (SKILL.md § Plan approval); fast: not applicable
+  - .project-orchestration/tasks/{task_id}/session.json: plan_approval recorded in standard / governed before Stage 4 (workflows/standard.md § Plan approval); fast: not applicable
   - .project-orchestration/tasks/{task_id}/session.json: code_owner, assignee, branch, commit_policy set (default no_commit — the Dev commits; per_task / single_commit only on the Dev's explicit request — refs/contracts-and-artifacts.md § Commit policy)
   - .project-orchestration/status.json: entry updated (stage_reached: 3, assignee, branch)
   - if TEAM_DOCS_PATH active and coordination mode: <TEAM_DOCS_PATH>/active-tasks/<repo>/locks.json reconciled to final file list, status: locked  [C]
@@ -445,7 +445,7 @@ input_requires:
   - docs/ai/tasks/{task_id}/planning/<task>.md (if not auto-skipped by mode)
   - docs/ai/tasks/{task_id}/planning/implementation-plan.md (exists, no placeholders; fast: none — one TDD task, id = task_id, § Fast-mode inputs)
   - session.json: code_owner set, requirements_approved: true
-  - session.json: plan_approval set when workflow_mode is standard (approved once by the Dev) or governed (Tech Lead / delegated senior); fast: not applicable (SKILL.md § Plan approval)
+  - session.json: plan_approval set when workflow_mode is standard (approved once by the Dev) or governed (Tech Lead / delegated senior); fast: not applicable (workflows/standard.md § Plan approval)
   - session.json: adr_status is accepted | deferred | not_required
   - context-pack.json: module_impact_chain (for build scope awareness)
 

@@ -132,10 +132,13 @@ The agent loads refs only when needed:
 
 | Your task | Refs loaded |
 |---|---|
-| Single-file fix, no sources | SKILL.md only |
-| Docs-only task | + refs/clarification-workflow.md |
-| Jira/Figma links provided | + refs/sub-agents.md |
+| Small isolated fix (`fast`) | SKILL.md + workflows/fast.md |
+| Normal feature (`standard`) | SKILL.md + workflows/standard.md + refs/clarification-workflow.md |
+| Bug fix, any mode | + refs/bug-investigation.md |
+| Jira/Figma links, not `fast` | SKILL.md + workflows/standard.md + refs/sub-agents.md |
 | Migration / AGP / unfamiliar codebase | + refs/playbooks.md + all refs |
+
+Each stage then reads only the ref sections it names (`scripts/read_section.py`).
 
 ---
 

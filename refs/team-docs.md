@@ -26,6 +26,24 @@ Active only when project's `CLAUDE.md` defines `TEAM_DOCS_PATH`. Otherwise the s
 
 ---
 
+## Always-on rules
+
+They apply in every workflow mode once `TEAM_DOCS_PATH` is set (`SKILL.md` hard rules 11–14). Sections of this file to read, and when:
+
+| When | Sections |
+|---|---|
+| Stage -1 | `refs/team-docs.md § Path resolution`, `refs/team-docs.md § Reads`, `refs/team-docs.md § Repo-type conventions`, `refs/team-docs.md § What NOT to do` |
+| A lock conflict or a stale lock | `refs/team-docs.md § Stale lock reclaim policy` |
+| First write of the task | `refs/team-docs.md § Writes` with `--top`, `refs/team-docs.md § File naming conventions`, `refs/team-docs.md § File format spec` |
+| Each write step | its stage: `refs/team-docs.md § Stage 0`, `refs/team-docs.md § Stage 2.5`, `refs/team-docs.md § Stage 3` or `refs/team-docs.md § Stage 7` |
+
+- **Team docs first, lazy.** If `TEAM_DOCS_PATH` is set, read `active-tasks/<repo>/locks.json` at Stage -1 `[coordination mode only]` (knowledge mode reads only `active-tasks/shared/README.md` and ADRs). Open markdown boards/tasks only on conflict, write, or explicit team status work. Reads never change the docs checkout (`templates/team_docs_sync.py read`: fetch + read from the upstream ref; no upstream or failed fetch → lock data `unknown`). Writes go `begin` → write → `commit-push` with exactly the paths the step wrote (§ Writes). Check `TEAM_DOCS_MODE` (default: `coordination`) — it controls which write operations run.
+- **Task file follows the task `[coordination mode only]`.** When `TEAM_DOCS_PATH` is set and `TEAM_DOCS_MODE: coordination`, create/update the team task file at Stage 0. Write pending `locks.json` entries immediately with `status: planning` — do not defer the initial write to Stage 3 (Stage 3 upgrades `planning → locked`, it does not create them). Update on stage transitions. Archive at Stage 7. In `knowledge` mode, skip all of the above (no task files, no locks, no boards).
+- **Decisions leave a trace `[both modes]`.** Any decision affecting other repos → create ADR in `<TEAM_DOCS_PATH>/ADRs/` + append row to `active-tasks/shared/README.md § Cross-repo Impacts`. In `coordination` mode, also write in team task file `## Decisions`.
+- **Warn on session end if docs have unpushed changes.** When `TEAM_DOCS_PATH` is set and the session ends or interrupts before Stage 7, run `git -C <TEAM_DOCS_PATH> status --porcelain`; warn if non-empty. Do not auto-push unless the stage contract requires it.
+
+---
+
 ## TEAM_DOCS_MODE
 
 Set in the consuming repo's `CLAUDE.md` alongside `TEAM_DOCS_PATH`. Controls how much of the team docs protocol runs.
@@ -84,6 +102,26 @@ active-tasks/
     ├── locks.json             ← machine-readable lock index for this repo
     └── <task-files>
 ```
+
+Full layout:
+
+```text
+# When TEAM_DOCS_PATH is defined in project CLAUDE.md:
+<TEAM_DOCS_PATH>/                              ← e.g. ~/dev/vulcan-android-docs
+├── active-tasks/
+│   ├── shared/
+│   │   └── README.md                          ← Cross-repo Impacts (all repos read; lib writes)
+│   ├── TASK_TEMPLATE.md                       ← template for new task files
+│   └── <repo>/                                ← coordination zone (one per coordination-mode repo)
+│       ├── README.md                          ← per-repo board (Overview + File Locks)
+│       ├── locks.json                         ← conflict index (read at Stage -1, [C] only)
+│       └── <task-id>-<slug>.md                ← task file (owned by Stage 0, [C] only)
+├── ADRs/                                      ← cross-repo ADRs (all repos write/read)
+├── contracts/                                 ← shared interfaces
+└── archive/YYYY-MM/                           ← done tasks moved here at Stage 7 ([C] only)
+```
+
+**Team docs does NOT replace `docs/ai/decisions/` and `.project-orchestration/` in the code repo** — those remain for per-repo artifacts. Team docs is the shared coordination layer: file locks, cross-repo decisions, and task visibility across the team.
 
 **Knowledge-mode repos** (single-dev apps, library-vulcan) have NO directory in `active-tasks/`. They read `shared/` and write to `ADRs/` and `shared/README.md § Cross-repo Impacts` only.
 
@@ -274,7 +312,7 @@ python3 templates/team_docs_sync.py commit-push <TEAM_DOCS_PATH> -m "team-docs: 
 - `python3 templates/team_docs_sync.py begin <TEAM_DOCS_PATH>`.
 - **Bootstrap per-repo board if missing:** if `active-tasks/<repo>/README.md` does not exist → copy `active-tasks/REPO_BOARD_TEMPLATE.md`, replace `<REPO_SLUG>` placeholder with actual slug, create the file. This happens once per repo, not per task.
 - If `active-tasks/TASK_TEMPLATE.md` exists → copy to `active-tasks/<repo>/<task-id>-<slug>.md`.
-- If template NOT found → use embedded fallback below. Log warning: `TASK_TEMPLATE.md not found — used embedded fallback. Consider adding template to docs repo.`
+- If template NOT found → use the embedded one in `refs/team-docs.md § Fallback template`. Log warning: `TASK_TEMPLATE.md not found — used embedded fallback. Consider adding template to docs repo.`
 - Fill: Task ID, Repo, Branch, Owner (ask user if not derivable from `git config user.name`), Started (ISO datetime), Mode.
 - Append row to `active-tasks/<repo>/README.md § Overview`.
 - **Write pending lock objects** to `active-tasks/<repo>/locks.json` for all files likely to be touched. Status = `planning`. This is mandatory — do not defer to Stage 3.
@@ -283,7 +321,7 @@ python3 templates/team_docs_sync.py commit-push <TEAM_DOCS_PATH> -m "team-docs: 
 
 ### Stage 2.5 (decision affecting other repos)
 
-When a decision matches the "affects other repos" heuristic (see SKILL.md § Stage 2.5):
+When a decision matches the "affects other repos" heuristic (`refs/team-docs.md § Always-on rules`, "Decisions leave a trace"; library repos also `refs/team-docs.md § Repo-type conventions`):
 
 `[both]` — knowledge mode still deposits decisions as cross-repo knowledge:
 - `python3 templates/team_docs_sync.py begin <TEAM_DOCS_PATH>`.

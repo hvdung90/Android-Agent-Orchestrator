@@ -1103,7 +1103,7 @@ Mode mapping:
 │    table row), Karpathy diff review, session.json writes,   │
 │    team-docs lock check when active                         │
 │                                                             │
-│  Escalate to standard: any SKILL.md § Escalation trigger    │
+│  Escalate to standard: any SKILL.md § Escalation triggers   │
 │    (billing, auth, security/privacy, DB, public API,        │
 │    release config, manifest, multi-module, unclear AC,      │
 │    ads SDK / mediation, paywall / subscription UI)          │
@@ -1136,7 +1136,7 @@ Mode can only be **upgraded** (fast → standard → governed) during a task. Do
 ```
 Auto-upgrade triggers (logged to session.json + skip-log.json):
   - Acceptance criteria count > 5 while in fast mode → standard
-  - Any SKILL.md § Escalation trigger in the task or diff → standard
+  - Any of SKILL.md § Escalation triggers, in the task or diff → standard
   - More than 2 files, or impact beyond the changed feature, in fast → standard
   - ADR trigger fires during Stage 2.5 check → governed
   - Graph shows god nodes in change path → governed
