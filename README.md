@@ -160,6 +160,7 @@ templates/
 ├── agent_auth.py                 ← only reader of .agent-auth.yaml: init / status / exec (agent never sees tokens)
 ├── architecture-domain.md        ← docs/ai/architecture/<domain>.md template
 ├── preflight-report.md           ← preflight output template
+├── review-checklist.md           ← start of an app's docs/ai/review-checklist.md (judgement checks for reviewers)
 ├── start-task-prompts.md         ← copy/paste prompts for starting tasks
 ├── tooling-preflight.sh          ← preflight entrypoint (thin wrapper, needs python3)
 ├── tooling_preflight.py          ← preflight core: one implementation, Markdown or --json

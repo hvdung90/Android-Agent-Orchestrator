@@ -300,3 +300,5 @@ Each task runs in its own scoped directory under `.project-orchestration/tasks/{
 **Shared (global) paths — readable by all tasks, writable only by Stage 2.5/Stage 7 of the currently active task (never by Stage -1, never on behalf of a different task_id):**
 - `docs/ai/decisions/` — ADR ledger + `README.md` index (Stage 2.5 creates/links, Stage 7 finalizes status)
 - `docs/ai/architecture/` — living knowledge base + `README.md` index (Stage 7 only, section-level patch, gated by the trigger condition in `refs/contracts-and-artifacts.md` § 4e)
+
+**Shared (global) path — readable by all tasks, written by none of them:** `docs/ai/review-checklist.md` changes only in its own PR (`refs/sub-agents.md § From finding to check`).

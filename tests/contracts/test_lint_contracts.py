@@ -684,5 +684,17 @@ class PlanningRuleTests(LintFixture):
         self.assert_flagged("planning:", "refs/playbooks.md:")
 
 
+class ReviewRuleTests(LintFixture):
+    """Two separate verdicts; findings become checks only through their own PR."""
+
+    def test_each_review_rule_is_required(self):
+        for rel, needle in lint.REVIEW_RULES:
+            with self.subTest(rel=rel, needle=needle):
+                original = self.read(rel)
+                self.write(rel, original.replace(needle, "removed"))
+                self.assert_flagged("review:", rel + ":")
+                self.write(rel, original)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -593,12 +593,12 @@ guard_conditions:
   - Kotlin static-analysis evidence must be present or explicitly deferred when Kotlin product code changed
   - every required regression/security/performance row must be passed, blocked, or explicitly deferred
   - no new code changes allowed; QA gate is review only
-  - standard / governed: the Independent Reviewer (refs/sub-agents.md § Review worker) runs in a new read-only context with only AC, plan, revisions/diff and evidence summary; the implementing session never reviews its own change as the independent review
+  - standard / governed: the Independent Reviewer (refs/sub-agents.md § Review worker) runs in a new read-only context with only AC, plan, revisions/diff, evidence summary and the app's review checklist, and gives two verdicts: spec, then engineering; the implementing session never reviews its own change as the independent review
 
 output_produces:
   - .project-orchestration/tasks/{task_id}/reports/execution.md updated with QA review + Gate log
-  - Karpathy diff review recorded
-  - standard / governed: execution.md § Independent review with the reviewer output and verdict; session.json independent_review set (fast: not_required — the Karpathy diff review is the review, as for team tier S)
+  - Karpathy diff review recorded (fast: spec result and engineering result on separate lines)
+  - standard / governed: execution.md § Independent review with the reviewer output and both verdicts, one block per review round, earlier rounds kept; session.json independent_review set (fast: not_required — the Karpathy diff review is the review, as for team tier S)
   - .project-orchestration/tasks/{task_id}/session.json: stage_reached: 6
   - .project-orchestration/status.json: entry updated (stage_reached: 6)
 
@@ -606,8 +606,9 @@ approval_gate:
   - if Karpathy flags CRITICAL or HIGH issues → block and report to human
   - if acceptance criteria not fully covered → block and report to human
   - if required regression/security/performance evidence is missing → block and report to human
-  - if the Independent Reviewer returns CHANGES_REQUIRED → back to Stage 4 for the findings, then re-run Stage 5 checks they affect and a fresh review
-  - if the Independent Reviewer returns INCOMPLETE or cannot run → record independent_review.status: pending_pr_review and tell the human the PR is not merge-ready until a human reviewer does it
+  - if a spec finding shows the AC itself is wrong or unclear → ask the Dev; changing it re-opens approval, never adjust the code to a guess
+  - if the Independent Reviewer returns CHANGES_REQUIRED on either verdict → back to Stage 4 for the findings, then re-run Stage 5 checks they affect and a fresh review
+  - if the Independent Reviewer returns INCOMPLETE and neither says CHANGES_REQUIRED, or it cannot run → record independent_review.status: pending_pr_review and tell the human the PR is not merge-ready until a human reviewer does it
 
 state_on_complete:
   stage_id: "6_qa_gate"
@@ -656,7 +657,7 @@ output_produces:
   - .project-orchestration/tasks/{task_id}/reports/execution.md updated with Kotlin / Android Rule Closure
   - .project-orchestration/tasks/{task_id}/reports/execution.md updated with Impact Closure
   - .project-orchestration/tasks/{task_id}/reports/execution.md updated with Drift Check: Artifact Integrity Check (always) + Skill Drift Check (only if this task modified the orchestrator skill's own files, else AUTO-SKIP)
-  - docs/ai/tasks/{task_id}/task-summary.md written with compact continuity summary
+  - docs/ai/tasks/{task_id}/task-summary.md written with compact continuity summary; § Prevention lists proposed checks from review findings (refs/sub-agents.md § From finding to check), applied only through their own PR
   - .project-orchestration/tasks/{task_id}/session.json: stage_status: complete
   - docs/ai/tasks/{task_id}/handoff.md: status set to complete; final summary written (fast: only if the file exists)
   - .project-orchestration/status.json: entry updated (stage_reached: 7, stage_status: complete, pr_url if known)

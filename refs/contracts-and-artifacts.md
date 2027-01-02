@@ -950,11 +950,15 @@ Required sections:
 
 ## Follow-up Watchlist
 - <tracking ref, owner, severity>
+
+## Prevention
+- <test | lint | checklist>: <proposed check> — from <finding>   (omit when there is none)
 ```
 
 Generation rules:
 - Written only at Stage 7 after Gate G passes or records an explicit deferred follow-up.
 - Must not duplicate full requirements/design prose; link to them instead.
+- `## Prevention` holds proposals only (`refs/sub-agents.md § From finding to check`); nothing in it has been applied.
 - Must include unresolved limitations from `follow_up_watchlist`, even when the task closes successfully.
 
 ---
@@ -1021,6 +1025,7 @@ docs/ai/
 ├── inputs/                                   ← GLOBAL: human-provided, never overwritten
 ├── decisions/
 │   └── 0000-template.md                      ← GLOBAL ADR-lite template
+├── review-checklist.md                       ← GLOBAL: what reviewers check by judgement; changes only in its own PR
 └── tasks/
     └── {task_id}/
         ├── discovery/
@@ -1151,7 +1156,7 @@ An Evidence Gate Matrix item recorded as `unavailable` with a valid Unavailable-
 Required:
 - spec-compliance review ✅ for every completed task,
 - Karpathy/code-quality review ✅ for every completed task,
-- `standard` / `governed`: Independent Reviewer verdict `NO_BLOCKING_FINDINGS`, or `independent_review.status: pending_pr_review` stated in `task-summary.md` for the Dev to carry into the PR description (the PR is then not merge-ready),
+- `standard` / `governed`: Independent Reviewer verdicts `spec` and `engineering` both `NO_BLOCKING_FINDINGS`, or `independent_review.status: pending_pr_review` stated in `task-summary.md` for the Dev to carry into the PR description (the PR is then not merge-ready). `pending_pr_review` is allowed only when neither verdict is `CHANGES_REQUIRED`. A review recorded before the split, with a single `verdict: NO_BLOCKING_FINDINGS` for the current head, still counts,
 - final execution report written,
 - Kotlin / Android Rule Closure completed for Kotlin product-code changes,
 - Impact Closure completed for regression/security/performance checks,
@@ -1440,7 +1445,7 @@ In-progress task state — allows resume after an interruption.
   "commit_policy_source": "default | human: <quote> | autonomous_policy",
   "pr_url": "https://github.com/org/repo/pull/123 | null",
   "requirements_approved": false,
-  "independent_review": null,   // standard/governed: { "status": "done | pending_pr_review", "reviewer": "subagent | pr_reviewer", "verdict": "NO_BLOCKING_FINDINGS | CHANGES_REQUIRED | INCOMPLETE", "head_revision": "<sha>" }; fast: { "status": "not_required" }
+  "independent_review": null,   // standard/governed: { "status": "done | pending_pr_review", "reviewer": "subagent | pr_reviewer", "verdicts": { "spec": "<verdict>", "engineering": "<verdict>" }, "verdict": "NO_BLOCKING_FINDINGS | CHANGES_REQUIRED | INCOMPLETE" (the worse one; older sessions have only this), "head_revision": "<sha>" }; fast: { "status": "not_required" }
   "plan_approval": null,   // standard / governed: { "approver": "<standard: the Dev; governed: Tech Lead / delegated senior>", "approved_at": "<ISO>", "ref": "<Jira comment or PR link>" }; fast: null — workflows/standard.md § Plan approval
   "approval_source": "human | jira:<KEY>@<updated-timestamp> | scope_confirmation | null",   // fast may use jira/scope_confirmation (SKILL.md § FAST approval); standard/governed: human
   "adr_required": false,

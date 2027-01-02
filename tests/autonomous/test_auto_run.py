@@ -452,7 +452,8 @@ class PolicyTests(Base):
     def test_risky_paths_and_shapes(self):
         for path, hold in (("app/build.gradle.kts", "protected_path:"), (".github/workflows/x.yml", "protected_path:"),
                            ("app/src/main/AndroidManifest.xml", "protected_path:"),
-                           ("search/src/main/AuthRepo.kt", "protected_path:"), ("README.md", "outside_module_source:")):
+                           ("search/src/main/AuthRepo.kt", "protected_path:"), ("README.md", "outside_module_source:"),
+                           ("docs/ai/review-checklist.md", "outside_module_source:")):
             with self.subTest(path=path):
                 self.git("reset", "-q", "--hard", "origin/main")
                 self.write(path, "x")
