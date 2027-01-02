@@ -1,6 +1,6 @@
 # Android Agent Orchestrator — Complete Flow
 
-_Reflects skill v6.5.0. Update when SKILL.md changes._
+_Reflects skill v6.6.0. Update when SKILL.md changes._
 
 ---
 
