@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v6.6.0
 
 **Planning by behaviour**
 - A plan task is one behaviour a test can check, no longer "2–5 minutes of work".

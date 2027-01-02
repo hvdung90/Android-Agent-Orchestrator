@@ -1,6 +1,6 @@
 # Team Docs Integration
 
-_Skill version: 6.5.0_
+_Skill version: 6.6.0_
 
 ## Hybrid model — what goes where
 
