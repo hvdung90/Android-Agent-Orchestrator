@@ -97,17 +97,19 @@ Run every check in the plan's acceptance map and write the results to `execution
 
 ## Stage 6 — QA gate
 
-Review diff, evidence, acceptance coverage, regression/security/performance closure, Kotlin/Android closure, and Karpathy/code-quality gate. In `standard` / `governed`, also run the **Independent Reviewer** — a new read-only sub-agent given only AC, plan, revisions/diff and evidence summary (`refs/sub-agents.md § Review worker`); the implementing session's own review never counts as independent. Load `refs/stage-contracts.md § Stage 6` and `refs/contracts-and-artifacts.md § Gate G`; use `refs/android-cli-compatibility.md` before static-analysis IDE commands.
+Review diff, evidence, acceptance coverage, regression/security/performance closure, Kotlin/Android closure, and Karpathy/code-quality gate. Judge "does it do what was asked" and "is it built well" separately, in that order. In `standard` / `governed`, also run the **Independent Reviewer** — a new read-only sub-agent given only AC, plan, revisions/diff, evidence summary and the app's review checklist (`refs/sub-agents.md § Independent Reviewer`). It gives two verdicts, `spec` and `engineering`, and both must be clear; the implementing session's own review never counts as independent. Load `refs/stage-contracts.md § Stage 6` and `refs/contracts-and-artifacts.md § Gate G`; use `refs/android-cli-compatibility.md` before static-analysis IDE commands.
 
 ## Stage 7 — Docs / Decision Finalization
 
 No product-code changes. Finalize ADR status, Task Changelog, Impact Closure, Kotlin/Android Rule Closure, `task-summary.md`, Artifact Integrity Check, and applicable Skill Drift Check. Load `refs/stage-contracts.md § Stage 7`, `refs/contracts-and-artifacts.md § execution.md`, `refs/contracts-and-artifacts.md § task-summary.md`, `refs/contracts-and-artifacts.md § Artifact Integrity Check`, and `refs/compliance-policy.md § Stage gate log`.
 
+Turn blocking and major review findings into proposed checks in `task-summary.md` § Prevention (`refs/sub-agents.md § From finding to check`). Proposals only: rules change in their own PR.
+
 If team docs is active, remove task locks from `locks.json` and archive the task file via `refs/team-docs.md § Stage 7`.
 
 ## Stage 8 — Retro (optional, non-blocking)
 
-Optional, non-blocking, never reopens a complete Stage 7 task. Reflection only: the telemetry record is written at Stage 7 or on abandonment (§ Telemetry).
+Optional, non-blocking, never reopens a complete Stage 7 task. Reflection only: when the Dev asks, draft the PR for a proposal from § Prevention of `task-summary.md`; never edit rules in the finished task. The telemetry record is written at Stage 7 or on abandonment (§ Telemetry).
 
 ---
 

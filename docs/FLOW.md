@@ -579,6 +579,12 @@ All task types start with Stage -1.
   └──────────────────────────┴───────────────────────────────┘
         │
         ▼
+  Standard / governed: Independent Reviewer, new read-only context
+    1. spec        — what was asked, all of it, nothing else?
+    2. engineering — built well enough to keep?
+    Both must be clear; CHANGES_REQUIRED on either → back to Stage 4
+        │
+        ▼
   Write QA review into .project-orchestration/tasks/{task_id}/reports/execution.md
         │
         ▼

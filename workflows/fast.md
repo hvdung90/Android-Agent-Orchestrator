@@ -100,11 +100,16 @@ Collect the Evidence Gate Matrix items for the `change_type` (`refs/contracts-an
 
 ### 6 · Diff review
 
-Karpathy review of the diff: simplest change that meets the AC, nothing outside scope, no speculative code, tests assert behavior. Check every AC against the evidence. No separate QA report in FAST.
+Write `Spec: PASS | FAIL` and `Engineering: PASS | FAIL` in `task-summary.md`; one never makes up for the other. A FAIL goes back to step 4 and keeps the task open; a wrong or unclear AC goes to the Dev.
+
+- **Spec** — every AC checked against its evidence; nothing missing, nothing outside scope.
+- **Engineering** — Karpathy review of the diff: simplest change that meets the AC, no speculative code, tests assert behavior; plus the rows of the app's `docs/ai/review-checklist.md` (read at the base revision) that apply, when it exists.
+
+No separate QA report in FAST.
 
 ### 7 · Close
 
-Write `docs/ai/tasks/{task_id}/task-summary.md`: what changed, each AC → test or check → result → evidence (PASS only with evidence that shows it; else FAIL, NOT_RUN or BLOCKED with an owner), one line each for changelog, impact closure and Kotlin rule closure, follow-ups. A new domain term confirmed by the human, an approved ticket or an ADR → patch the domain doc's `## Terms` (`refs/contracts-and-artifacts.md § 4e`). Run the Artifact Integrity Check (`refs/contracts-and-artifacts.md § Artifact Integrity Check`). Release team-docs locks with `begin` → edit → `commit-push`. Append one telemetry line to `.project-orchestration/memory/retro-log.jsonl` (`refs/contracts-and-artifacts.md § retro-log.jsonl`; best-effort, never blocks). Set `stage_id: "7_docs_decision_finalization"`, `stage_status: complete`.
+Write `docs/ai/tasks/{task_id}/task-summary.md`: what changed, each AC → test or check → result → evidence (PASS only with evidence that shows it; else FAIL, NOT_RUN or BLOCKED with an owner), one line each for changelog, impact closure and Kotlin rule closure, follow-ups. A blocking or major finding that could come back gets one line under § Prevention: the test, lint rule or checklist row you propose (`refs/sub-agents.md § From finding to check`); never change shared rules in this task. A new domain term confirmed by the human, an approved ticket or an ADR → patch the domain doc's `## Terms` (`refs/contracts-and-artifacts.md § 4e`). Run the Artifact Integrity Check (`refs/contracts-and-artifacts.md § Artifact Integrity Check`). Release team-docs locks with `begin` → edit → `commit-push`. Append one telemetry line to `.project-orchestration/memory/retro-log.jsonl` (`refs/contracts-and-artifacts.md § retro-log.jsonl`; best-effort, never blocks). Set `stage_id: "7_docs_decision_finalization"`, `stage_status: complete`.
 
 If the Dev abandons the task at any step, follow `refs/stage-contracts.md § Abandoning a task` instead.
 
