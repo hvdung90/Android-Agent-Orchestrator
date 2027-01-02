@@ -62,17 +62,17 @@ If `TEAM_DOCS_PATH` is in coordination mode, write the team task file and the lo
 
 ### 1 · Discovery (inline)
 
-Targeted look only: grep the symbols, the module and its existing tests; open the architecture map only if the impact is uncertain. Record in `session.json`: findings, `context` (affected files, `change_type`, `graph_impact`), `workflow_mode: "fast"`, `ref_tier: "LIGHT"`, `mode_reasons`. Check the escalation triggers now and again whenever the diff grows.
+Targeted look only: grep the symbols, the module and its existing tests; open the architecture map only if the impact is uncertain. Record in `session.json`: findings, `context` (affected files, `change_type`, `graph_impact`), `workflow_mode: "fast"`, `ref_tier: "LIGHT"`, `mode_reasons`. When a domain word can mean two things, check `docs/ai/architecture/<domain>.md` § Terms and accepted ADRs; still unclear → ask. Check the escalation triggers now and again whenever the diff grows.
 
 ### 2 · Approval (inline requirements)
 
-Write a ≤ 40-line summary in `session.json`: goal, acceptance criteria, out of scope. Then record `approval_source`:
+Write a ≤ 40-line summary in `session.json`: goal, acceptance criteria (`AC-01`, … each with its expected result), out of scope. Then record `approval_source`:
 
-- `jira:<KEY>@<updated-timestamp>` — when the Jira issue's AC are recorded with that revision, every AC is testable and no trigger fires. Do not stop.
+- `jira:<KEY>@<updated-timestamp>` — when the Jira issue's AC are recorded with that revision, every AC is testable with its expected result stated in the issue, and no trigger fires. Do not stop.
 - `scope_confirmation` — Mode B / C: ask the human to confirm the scope in one line.
 - `human` — anything else.
 
-Set `requirements_approved: true` only with a non-null `approval_source`. A scope change re-opens approval.
+Set `requirements_approved: true` only with a non-null `approval_source`. A scope change re-opens approval. Never change an AC or its expected result to match the code or a finding; only the human changes it.
 
 ### 2.5 · ADR trigger check
 
@@ -84,7 +84,7 @@ Set `code_owner`, `assignee`, `branch`, `commit_policy` in `session.json` (defau
 
 ### 4 · Implement with TDD
 
-1. Write the smallest failing test; save the run to `.project-orchestration/tasks/{task_id}/evidence/red-<task_id>.txt`. It must fail for the right reason.
+1. Write the smallest failing test; save the run to `.project-orchestration/tasks/{task_id}/evidence/red-<task_id>.txt`. It must fail for the right reason. The expected value comes from the AC or another source outside the code, never from what the code returns now; no source → ask. A refactor that keeps behaviour is a `pure-refactor` row: its proof is the same tests green before and after.
 2. Write the minimum code to pass; save `green-<task_id>.txt`; run the module's tests.
 3. The diff fits a `build-only` or `resource-presentation` row exactly → AUTO-SKIP RED/GREEN, log it, collect that row's replacement evidence. Any other row (`ui-pixel-tweak`, `manifest-config`, …) → ask the human first. Rows and scope rules: `refs/compliance-policy.md § TDD exemption table`.
 4. No unrelated refactors or dependencies.
@@ -100,11 +100,16 @@ Collect the Evidence Gate Matrix items for the `change_type` (`refs/contracts-an
 
 ### 6 · Diff review
 
-Karpathy review of the diff: simplest change that meets the AC, nothing outside scope, no speculative code, tests assert behavior. Check every AC against the evidence. No separate QA report in FAST.
+Write `Spec: PASS | FAIL` and `Engineering: PASS | FAIL` in `task-summary.md`; one never makes up for the other. A FAIL goes back to step 4 and keeps the task open; a wrong or unclear AC goes to the Dev.
+
+- **Spec** — every AC checked against its evidence; nothing missing, nothing outside scope.
+- **Engineering** — Karpathy review of the diff: simplest change that meets the AC, no speculative code, tests assert behavior; plus the rows of the app's `docs/ai/review-checklist.md` (read at the base revision) that apply, when it exists.
+
+No separate QA report in FAST.
 
 ### 7 · Close
 
-Write `docs/ai/tasks/{task_id}/task-summary.md`: what changed, AC → evidence, one line each for changelog, impact closure and Kotlin rule closure, follow-ups. Run the Artifact Integrity Check (`refs/contracts-and-artifacts.md § Artifact Integrity Check`). Release team-docs locks with `begin` → edit → `commit-push`. Append one telemetry line to `.project-orchestration/memory/retro-log.jsonl` (`refs/contracts-and-artifacts.md § retro-log.jsonl`; best-effort, never blocks). Set `stage_id: "7_docs_decision_finalization"`, `stage_status: complete`.
+Write `docs/ai/tasks/{task_id}/task-summary.md`: what changed, each AC → test or check → result → evidence (PASS only with evidence that shows it; else FAIL, NOT_RUN or BLOCKED with an owner), one line each for changelog, impact closure and Kotlin rule closure, follow-ups. A blocking or major finding that could come back gets one line under § Prevention: the test, lint rule or checklist row you propose (`refs/sub-agents.md § From finding to check`); never change shared rules in this task. A new domain term confirmed by the human, an approved ticket or an ADR → patch the domain doc's `## Terms` (`refs/contracts-and-artifacts.md § 4e`). Run the Artifact Integrity Check (`refs/contracts-and-artifacts.md § Artifact Integrity Check`). Release team-docs locks with `begin` → edit → `commit-push`. Append one telemetry line to `.project-orchestration/memory/retro-log.jsonl` (`refs/contracts-and-artifacts.md § retro-log.jsonl`; best-effort, never blocks). Set `stage_id: "7_docs_decision_finalization"`, `stage_status: complete`.
 
 If the Dev abandons the task at any step, follow `refs/stage-contracts.md § Abandoning a task` instead.
 

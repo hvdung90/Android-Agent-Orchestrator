@@ -157,10 +157,23 @@ def render_fast(review):
     return lines if review["handoff_holds"] else lines + ["None found within this partial check."]
 
 
+def verdict_lines(independent):
+    """Declared spec and engineering verdicts; older sessions have a single one."""
+    if not isinstance(independent, dict) or independent.get("status") == "not_required":
+        return []
+    verdicts = independent.get("verdicts")
+    if isinstance(verdicts, dict):
+        rows = [("Spec", verdicts.get("spec")), ("Engineering", verdicts.get("engineering"))]
+    else:
+        rows = [("Verdict", independent.get("verdict"))]
+    return ["", *(f"- {name} — {cell(value or 'not recorded')} (declared)" for name, value in rows)]
+
+
 def render_end(review, lines):
     independent = review["independent_review"]
     status = independent.get("status", "not recorded") if isinstance(independent, dict) else "not recorded"
-    lines += ["", "## Review and QC still owed", "", "Independent review — " + cell(status) + " (declared)", "",
+    lines += ["", "## Review and QC still owed", "", "Independent review — " + cell(status) + " (declared)",
+              *verdict_lines(independent), "",
               "- Confirm user-visible change, build ID, source revision and impact scope.",
               "- Add device/UI checks, expected behavior, priority, owner and prerequisites from the approved AC/test matrix.",
               "- Inspect actual reports and local logs. Attach redacted evidence in the approved location.",

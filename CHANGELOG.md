@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**Planning by behaviour**
+- A plan task is one behaviour a test can check, no longer "2–5 minutes of work".
+- Plans carry an acceptance map: AC → expected result and its source → test → evidence. Gate E needs a row per AC; Gate F needs a result per AC in `execution.md` § Acceptance results, or NOT_RUN / BLOCKED with an owner. Plans approved earlier are not rewritten.
+- Expected values in tests come from the AC, the approved design or an independent example, never from the code's current output. Applies to `fast` too. A refactor that keeps behaviour is proved by the same tests green before and after.
+- Ambiguous domain words are looked up in the domain doc's new `## Terms` section and accepted ADRs before asking; confirmed new terms are written back at Stage 7.
+
+**Review in two verdicts**
+- The Independent Reviewer answers `spec` and `engineering` separately and both must be clear; `fast` records the same two results in its diff review. A finished review with a single clean `verdict` still counts; `pending_pr_review` can no longer hide a CHANGES_REQUIRED.
+- Blocking and major findings become proposals: a test or lint rule when a machine can catch them, otherwise a row in the app's `docs/ai/review-checklist.md` (new template).
+- A rule never changes inside the task that suggested it; the checklist, lint, CI and the skill pack change through their own PR.
+- `scripts/delivery.py` shows both declared verdicts in the PR draft.
+
 ## v6.5.0
 
 **Less to read per task**

@@ -200,6 +200,7 @@ guard_conditions:
 output_produces:
   - docs/ai/tasks/{task_id}/discovery/<task>.md  (raw discovery notes; AUTO-SKIP when workflow_mode = fast — findings recorded inline in session.json instead)
   - docs/ai/tasks/{task_id}/clarification/context-pack.json (partial — sources, graph_path, graph_impact, change_type, history_context if read; AUTO-SKIP when workflow_mode = fast — content inlined into session.json["context"] instead)
+  - domain_terms in context-pack when a word in the brief can mean two things: look it up in docs/ai/architecture/<domain>.md § Terms, then accepted ADRs, then the code; still unclear → a Stage 1.5 question, never a guess
   - impact_assessment, regression_test_matrix, quality_gate_plan, follow_up_watchlist drafted in context-pack for code-touching tasks
   - module_impact_chain populated if graph_impact >= medium (Gradle Module Impact Analyzer)
   - .project-orchestration/tasks/{task_id}/skip-log.json appended if Gradle Module Impact Analyzer auto-skipped
@@ -399,7 +400,7 @@ guard_conditions:
 output_produces:
   - docs/ai/tasks/{task_id}/design/design-doc.md (design doc; MANDATORY when workflow_mode = governed OR graph_impact >= medium OR ADR-lite was triggered; otherwise AUTO-SKIP)
   - docs/ai/tasks/{task_id}/planning/<task>.md (planning doc; AUTO-SKIP when workflow_mode = fast)
-  - docs/ai/tasks/{task_id}/planning/implementation-plan.md (executable TDD plan; MANDATORY in standard / governed — no placeholders; includes regression/security/performance checks. AUTO-SKIP in fast: the whole change is one TDD task with id = task_id)
+  - docs/ai/tasks/{task_id}/planning/implementation-plan.md (executable TDD plan; MANDATORY in standard / governed — no placeholders; one task per checkable behaviour; acceptance map AC → expected result and source → test → evidence; includes regression/security/performance checks. AUTO-SKIP in fast: the whole change is one TDD task with id = task_id)
   - kotlin_android_versions and kotlin_android_rule_checklist written to context-pack / implementation-plan when Kotlin product code is touched
   - docs/ai/tasks/{task_id}/android-memo/<task>.md (Android skills memo, if Android-specific — auto-skip written to skip-log if omitted)
   - docs/ai/tasks/{task_id}/handoff.md (generated when code_owner is confirmed; MANDATORY in standard / governed. AUTO-SKIP in fast unless the code owner changes)
@@ -592,12 +593,12 @@ guard_conditions:
   - Kotlin static-analysis evidence must be present or explicitly deferred when Kotlin product code changed
   - every required regression/security/performance row must be passed, blocked, or explicitly deferred
   - no new code changes allowed; QA gate is review only
-  - standard / governed: the Independent Reviewer (refs/sub-agents.md § Review worker) runs in a new read-only context with only AC, plan, revisions/diff and evidence summary; the implementing session never reviews its own change as the independent review
+  - standard / governed: the Independent Reviewer (refs/sub-agents.md § Review worker) runs in a new read-only context with only AC, plan, revisions/diff, evidence summary and the app's review checklist, and gives two verdicts: spec, then engineering; the implementing session never reviews its own change as the independent review
 
 output_produces:
   - .project-orchestration/tasks/{task_id}/reports/execution.md updated with QA review + Gate log
-  - Karpathy diff review recorded
-  - standard / governed: execution.md § Independent review with the reviewer output and verdict; session.json independent_review set (fast: not_required — the Karpathy diff review is the review, as for team tier S)
+  - Karpathy diff review recorded (fast: spec result and engineering result on separate lines)
+  - standard / governed: execution.md § Independent review with the reviewer output and both verdicts, one block per review round, earlier rounds kept; session.json independent_review set (fast: not_required — the Karpathy diff review is the review, as for team tier S)
   - .project-orchestration/tasks/{task_id}/session.json: stage_reached: 6
   - .project-orchestration/status.json: entry updated (stage_reached: 6)
 
@@ -605,8 +606,9 @@ approval_gate:
   - if Karpathy flags CRITICAL or HIGH issues → block and report to human
   - if acceptance criteria not fully covered → block and report to human
   - if required regression/security/performance evidence is missing → block and report to human
-  - if the Independent Reviewer returns CHANGES_REQUIRED → back to Stage 4 for the findings, then re-run Stage 5 checks they affect and a fresh review
-  - if the Independent Reviewer returns INCOMPLETE or cannot run → record independent_review.status: pending_pr_review and tell the human the PR is not merge-ready until a human reviewer does it
+  - if a spec finding shows the AC itself is wrong or unclear → ask the Dev; changing it re-opens approval, never adjust the code to a guess
+  - if the Independent Reviewer returns CHANGES_REQUIRED on either verdict → back to Stage 4 for the findings, then re-run Stage 5 checks they affect and a fresh review
+  - if the Independent Reviewer returns INCOMPLETE and neither says CHANGES_REQUIRED, or it cannot run → record independent_review.status: pending_pr_review and tell the human the PR is not merge-ready until a human reviewer does it
 
 state_on_complete:
   stage_id: "6_qa_gate"
@@ -639,7 +641,7 @@ guard_conditions:
   - no product-code changes allowed
   - if ADR exists: status must become Accepted, Deferred, or Superseded
   - if architecture-doc trigger met (adr_required OR estimated_build_scope in {local-chain, full-project}
-    OR change_type: architecture_change): section-level patch only, never whole-file rewrite;
+    OR change_type: architecture_change OR a confirmed new domain term, which patches § Terms only): section-level patch only, never whole-file rewrite;
     Change Log section always appended; otherwise AUTO-SKIP
   - Task Changelog must summarize behavior changes, not just file diffs
   - Artifact Integrity Check must pass or list blockers
@@ -655,7 +657,7 @@ output_produces:
   - .project-orchestration/tasks/{task_id}/reports/execution.md updated with Kotlin / Android Rule Closure
   - .project-orchestration/tasks/{task_id}/reports/execution.md updated with Impact Closure
   - .project-orchestration/tasks/{task_id}/reports/execution.md updated with Drift Check: Artifact Integrity Check (always) + Skill Drift Check (only if this task modified the orchestrator skill's own files, else AUTO-SKIP)
-  - docs/ai/tasks/{task_id}/task-summary.md written with compact continuity summary
+  - docs/ai/tasks/{task_id}/task-summary.md written with compact continuity summary; § Prevention lists proposed checks from review findings (refs/sub-agents.md § From finding to check), applied only through their own PR
   - .project-orchestration/tasks/{task_id}/session.json: stage_status: complete
   - docs/ai/tasks/{task_id}/handoff.md: status set to complete; final summary written (fast: only if the file exists)
   - .project-orchestration/status.json: entry updated (stage_reached: 7, stage_status: complete, pr_url if known)

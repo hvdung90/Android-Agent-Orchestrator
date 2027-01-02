@@ -33,6 +33,10 @@ that has already happened at least once (see docs review AOO-004/016/019/020):
  14. context budget       — SKILL.md stays small and routes to workflows/fast.md
                             or workflows/standard.md; every `file § section`
                             pointer names a section that exists
+ 15. planning             — tasks are checkable behaviours, every AC maps to a
+                            test and evidence, expected values have a source
+ 16. review               — separate spec and engineering verdicts; findings turn
+                            into checks only through their own PR
 
 A line may mention a retired path only when it also contains the word
 "legacy" (migration guidance). CHANGELOG and docs/*Review* files are history
@@ -66,6 +70,8 @@ RETIRED_PATTERNS: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
      re.compile(r"same field name as `tooling-preflight\.sh --json`")),
     ("session-path: use .project-orchestration/tasks/{task_id}/session.json",
      re.compile(r"memory/session\.json")),
+    ("planning: size a task by behaviour, not minutes",
+     re.compile(r"(?i)^(?=.*\btask).*\d\s*[–-]\s*\d+\s*min")),
 )
 
 
@@ -413,7 +419,7 @@ def check_fast_path(root: str) -> Iterable[Finding]:
         yield Finding(FAST_DOC, 0, f"fast-path: {size} bytes > {FAST_DOC_MAX_BYTES}; FAST must stay light", "")
     for no, line in enumerate(fast, 1):
         for ref in DOC_PATH.findall(line):
-            if "{" in ref or "<" in ref:
+            if "{" in ref or "<" in ref or ref.startswith("docs/ai/"):  # docs/ai/ is in the app
                 continue
             if not os.path.exists(os.path.join(root, ref)):
                 yield Finding(FAST_DOC, no, f"fast-path: points at missing file {ref}", "")
@@ -695,6 +701,58 @@ def check_evidence_contract(root: str) -> Iterable[Finding]:
             yield Finding(path, 0, "evidence: missing optional contract reference", needle)
 
 
+PLANNING_RULES: Tuple[Tuple[str, str], ...] = (
+    (CONTRACTS_DOC, "**Slice by behaviour, not by time or layer.**"),
+    (CONTRACTS_DOC, "**The acceptance map covers every AC.**"),
+    (CONTRACTS_DOC, "**Expected values come from outside the code.**"),
+    (CONTRACTS_DOC, "an acceptance map covering every AC"),
+    (CONTRACTS_DOC, "every AC has a row in `execution.md` § Acceptance results"),
+    (CONTRACTS_DOC, "**RED still applies.**"),
+    (CONTRACTS_DOC, "**Plans approved before this rule**"),
+    (STAGES_DOC, "domain_terms in context-pack"),
+    (STANDARD_DOC, "§ Slicing and expected results"),
+    (STANDARD_DOC, "`execution.md` § Acceptance results"),
+    (FAST_DOC, "only the human changes it"),
+    (FAST_DOC, "never from what the code returns now"),
+    ("templates/architecture-domain.md", "## Terms"),
+)
+
+
+def check_planning_rules(root: str) -> Iterable[Finding]:
+    """Tasks are sliced by behaviour; AC, expected source, test and evidence stay linked."""
+    for path, needle in PLANNING_RULES:
+        if needle not in "\n".join(lines_or_empty(root, path)):
+            yield Finding(path, 0, "planning: rule missing", needle)
+
+
+
+AGENTS_DOC = "refs/sub-agents.md"
+REVIEW_RULES: Tuple[Tuple[str, str], ...] = (
+    (AGENTS_DOC, "**Two questions, two verdicts.**"),
+    (AGENTS_DOC, "  spec: NO_BLOCKING_FINDINGS"),
+    (AGENTS_DOC, "  engineering: NO_BLOCKING_FINDINGS"),
+    (AGENTS_DOC, "at the **base** revision"),
+    (AGENTS_DOC, "**A rule never changes inside the task that suggested it.**"),
+    (CONTRACTS_DOC, "verdicts `spec` and `engineering` both `NO_BLOCKING_FINDINGS`"),
+    (CONTRACTS_DOC, "## Prevention"),
+    (CONTRACTS_DOC, "only when neither verdict is `CHANGES_REQUIRED`"),
+    (STAGES_DOC, "one block per review round"),
+    (STAGES_DOC, "INCOMPLETE and neither says CHANGES_REQUIRED"),
+    (FAST_DOC, "A FAIL goes back to step 4"),
+    (STAGES_DOC, "CHANGES_REQUIRED on either verdict"),
+    (STANDARD_DOC, "§ From finding to check"),
+    (FAST_DOC, "never change shared rules in this task"),
+    ("templates/review-checklist.md", "A row changes only in its own PR"),
+)
+
+
+def check_review_rules(root: str) -> Iterable[Finding]:
+    """Spec and engineering stay separate verdicts; rules change only in their own PR."""
+    for path, needle in REVIEW_RULES:
+        if needle not in "\n".join(lines_or_empty(root, path)):
+            yield Finding(path, 0, "review: rule missing", needle)
+
+
 SKILL_MAX_BYTES = 18000
 # `file § name` closed by a backtick is exact; without one, prose may follow the name.
 SECTION_POINTER = re.compile(r"((?:refs|workflows|docs)/[\w./-]+\.md|SKILL\.md)(`?)\s*§\s*([^`│|;]+)(`?)")
@@ -737,7 +795,7 @@ CHECKS: Tuple[Callable[[str], Iterable[Finding]], ...] = (
     check_skipped_stage, check_read_phase_git, check_team_docs_lifecycle,
     check_tdd_exemptions, check_fast_path, check_single_session_schema, check_model_routing,
     check_delivery_workflow, check_run_mode, check_bug_investigation, check_mode_consistency, check_versions, check_task_graph,
-    check_evidence_contract, check_context_budget,
+    check_evidence_contract, check_context_budget, check_planning_rules, check_review_rules,
 )
 
 

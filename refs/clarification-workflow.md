@@ -138,6 +138,7 @@ Run Clarification when:
 - acceptance criteria are missing or vague,
 - Jira says what to build but not behavior,
 - Figma shows screens without state/edge-case rules,
+- a domain word can mean two things and no approved decision or `docs/ai/architecture/<domain>.md` § Terms settles it,
 - docs conflict,
 - graph shows affected modules not mentioned in docs,
 - graph god nodes are in the change path but not acknowledged,

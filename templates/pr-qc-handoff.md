@@ -35,7 +35,7 @@ completes impact, QC priorities and owners before sharing.
 |---|---|---|
 | P0/P1/P2 | From affected flows and approved test matrix | Known prerequisite |
 
-- Independent review status and outstanding findings
+- Independent review status, with the spec and engineering verdicts apart, and outstanding findings
 - Manual checks still owed, responsible person and tracking reference
 - For L, remaining risk and approved rollback plan
 - Suggested commit message for the Dev

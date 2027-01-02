@@ -162,6 +162,21 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(before,{str(f):f.read_bytes() for f in self.repo.rglob('*') if f.is_file() and '.git' not in f.parts})
 
 
+    def test_draft_keeps_spec_and_engineering_verdicts_apart(self):
+        ok, bad = 'NO_BLOCKING_FINDINGS', 'CHANGES_REQUIRED'
+        for review, shown in (
+            ({'status':'done','verdicts':{'spec':ok,'engineering':bad},'verdict':bad},
+             ('Spec — NO\\_BLOCKING\\_FINDINGS','Engineering — CHANGES\\_REQUIRED')),
+            ({'status':'done','verdicts':{'spec':ok}},('Engineering — not recorded',)),
+            ({'status':'done','verdict':ok},('Verdict — NO\\_BLOCKING\\_FINDINGS',)),
+        ):
+            with self.subTest(review=review):
+                self.session['independent_review']=review
+                text=delivery.render(delivery.inspect(self.plan,self.session,self.repo))
+                for expected in shown:
+                    self.assertIn(expected,text)
+
+
 class FastDeliveryTests(unittest.TestCase):
     """FAST drafts its PR handoff from session.json `fast_checks`, without a plan."""
 

@@ -343,29 +343,54 @@ Input — only these, never the implementation conversation or reasoning:
 - the approved acceptance criteria with their source (Jira key + revision, or the requirements file);
 - `implementation-plan.md`;
 - the repo, branch, base revision and head revision (plus, under `commit_policy: no_commit`, the uncommitted work as a `scripts/checkpoint.py` patch — plain `git diff` leaves out staged and new files);
-- the evidence summary from `execution.md` (paths to logs, CI links, screenshots).
+- the evidence summary from `execution.md` (paths to logs, CI links, screenshots);
+- the app's `docs/ai/review-checklist.md` at the **base** revision, when it exists, so a change cannot edit the list it is judged by.
+
+**Two questions, two verdicts.** Answer `spec` first: does the change do what was asked, all of it and nothing else? Then `engineering`: is it built well enough to keep? Good code never makes up for a missing AC, and a met AC never excuses a leak or a race. Put each finding under one of them; do not merge or average them.
 
 ```yaml
 source_type: independent-review
 reviewer: subagent | pr_reviewer
 base_revision: <sha>
 head_revision: <sha | sha+worktree>
+review_checklist: <base sha> | absent
 checks:
-  - ac_plan_diff_match        # AC, plan and diff agree; nothing missing, nothing extra
-  - shared_behaviour_kept     # scope and shared contracts unchanged unless planned
-  - errors_lifecycle_concurrency_security_performance
-  - sensitive_changes_have_approval   # governed: plan_approval present for the touched area
+  spec:
+    - ac_plan_diff_match        # AC, plan and diff agree; nothing missing, nothing extra
+    - expected_values_sourced   # tests assert what the AC or its source says, not what the code returns (pure-refactor: the same tests green before and after)
+    - shared_behaviour_kept     # scope and shared contracts unchanged unless planned
+    - sensitive_changes_have_approval   # governed: plan_approval present for the touched area
+  engineering:
+    - errors_lifecycle_concurrency_security_performance
+    - simplest_change_that_fits_the_codebase
+    - review_checklist_rows     # each row that applies to this diff
 findings:
-  - severity: blocking | major | minor
+  - axis: spec | engineering
+    severity: blocking | major | minor
     location: <file:line>
     impact: <what breaks>
     evidence: <what was observed>
     requested_change: <what to do>
+    prevent_by: test | lint | checklist | none   # § From finding to check
 scope_checked: <what was and was not reviewed>
-verdict: NO_BLOCKING_FINDINGS | CHANGES_REQUIRED | INCOMPLETE
+verdicts:
+  spec: NO_BLOCKING_FINDINGS | CHANGES_REQUIRED | INCOMPLETE
+  engineering: NO_BLOCKING_FINDINGS | CHANGES_REQUIRED | INCOMPLETE
+verdict: <derived: CHANGES_REQUIRED if either says so; else INCOMPLETE if either says so; else NO_BLOCKING_FINDINGS>
 ```
 
 The verdict reports what was observed; it never turns an AC into PASS — each AC still needs its own evidence. If no sub-agent can be started, record `independent_review.status: pending_pr_review`: the task may close Stage 7, but `task-summary.md` states that the independent review is still owed (the Dev carries this into the PR description) and the PR is not merge-ready until a human reviewer has done it.
+
+### From finding to check
+
+The same mistake should not need a reviewer twice. At Stage 7, go through the blocking and major findings of this task, and any defect that escaped an earlier one:
+
+1. **Fix it here first.** A finding on this change is fixed in Stage 4; when it is a behaviour, its regression test is part of that fix.
+2. **Can a machine catch the next one reliably?** Propose a test or a lint rule (`prevent_by: test | lint`), naming the exact pattern or case it must flag.
+3. **Needs judgement?** Propose one row for `docs/ai/review-checklist.md` (`prevent_by: checklist`): a question a reviewer can answer from a diff, when it applies, and the finding it came from. Start the file from `templates/review-checklist.md`.
+4. **Neither** (a one-off, a matter of taste): `none`. Do not add rows for minor findings.
+
+List the proposals in `task-summary.md` § Prevention and stop there. **A rule never changes inside the task that suggested it.** The checklist, shared lint or CI configuration, `CLAUDE.md`, the team workflow and this skill pack each change through their own PR that a human approves; the agent prepares one only when asked, never in `run_mode: auto`. When a test or lint rule takes over a checklist row, that PR deletes the row.
 
 ---
 

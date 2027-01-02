@@ -56,7 +56,7 @@ Three tiers: **MANDATORY**, **AUTO-SKIP** (condition-gated, no human needed), **
 | Stage 5 required evidence item — tool/command absent or not configured | AUTO-SKIP | detection command confirms tool absent; record an Unavailable-tool record (see `refs/contracts-and-artifacts.md` § Unavailable-tool record) |
 | Stage 5 architecture-map update | AUTO-SKIP when `graph_impact = low` | `graph_impact = low` in context-pack |
 | Stage 5 Gradle Module Impact build scope | AUTO-SKIP when `module_impact_chain` absent | `module_impact_chain` not populated |
-| Stage 7 architecture-doc update | AUTO-SKIP when trigger condition false | `adr_required=false AND estimated_build_scope=single AND change_type≠architecture_change` |
+| Stage 7 architecture-doc update | AUTO-SKIP when trigger condition false | `adr_required=false AND estimated_build_scope=single AND change_type≠architecture_change AND no confirmed new domain term` |
 | Stage 6 Karpathy diff review | **MANDATORY — never skippable** | — |
 | Stage 6 Gate G close | **MANDATORY** | — |
 | Stage 7 Docs/decision finalization | **MANDATORY** | — |
@@ -300,3 +300,5 @@ Each task runs in its own scoped directory under `.project-orchestration/tasks/{
 **Shared (global) paths — readable by all tasks, writable only by Stage 2.5/Stage 7 of the currently active task (never by Stage -1, never on behalf of a different task_id):**
 - `docs/ai/decisions/` — ADR ledger + `README.md` index (Stage 2.5 creates/links, Stage 7 finalizes status)
 - `docs/ai/architecture/` — living knowledge base + `README.md` index (Stage 7 only, section-level patch, gated by the trigger condition in `refs/contracts-and-artifacts.md` § 4e)
+
+**Shared (global) path — readable by all tasks, written by none of them:** `docs/ai/review-checklist.md` changes only in its own PR (`refs/sub-agents.md § From finding to check`).
