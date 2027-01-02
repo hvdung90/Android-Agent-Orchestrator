@@ -668,5 +668,21 @@ class ContextBudgetTests(LintFixture):
         self.assert_flagged("section-pointer", "SKILL.md:")
 
 
+class PlanningRuleTests(LintFixture):
+    """A task is one checkable behaviour; its expected value never comes from the code."""
+
+    def test_each_planning_rule_is_required(self):
+        for rel, needle in lint.PLANNING_RULES:
+            with self.subTest(rel=rel, needle=needle):
+                original = self.read(rel)
+                self.write(rel, original.replace(needle, "removed"))
+                self.assert_flagged("planning:", rel + ":")
+                self.write(rel, original)
+
+    def test_task_size_in_minutes_is_flagged(self):
+        self.append("refs/playbooks.md", "Each task takes 2–5 minutes of work.")
+        self.assert_flagged("planning:", "refs/playbooks.md:")
+
+
 if __name__ == "__main__":
     unittest.main()

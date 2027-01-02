@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Planning by behaviour**
+- A plan task is one behaviour a test can check, no longer "2–5 minutes of work".
+- Plans carry an acceptance map: AC → expected result and its source → test → evidence. Gate E needs a row per AC; Gate F needs a result per AC in `execution.md` § Acceptance results, or NOT_RUN / BLOCKED with an owner. Plans approved earlier are not rewritten.
+- Expected values in tests come from the AC, the approved design or an independent example, never from the code's current output. Applies to `fast` too. A refactor that keeps behaviour is proved by the same tests green before and after.
+- Ambiguous domain words are looked up in the domain doc's new `## Terms` section and accepted ADRs before asking; confirmed new terms are written back at Stage 7.
+
 ## v6.5.0
 
 **Less to read per task**

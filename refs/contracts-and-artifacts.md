@@ -192,6 +192,7 @@ Exception: always include `feature_id`, `clarity_score`, `outcome`, `blocked`, `
   "business_goal": "",
   "user_problem": "",
   "acceptance_criteria": [],
+  "domain_terms": [{ "term": "", "meaning": "", "source": "<ADR | domain doc | Jira | PO answer link>", "new": true }],
   "screens": [],
   "states": [],
   "design_tokens": [],
@@ -407,8 +408,11 @@ task: <task_id>
 - [ ] Accessibility
 - [ ] Edge-to-edge / insets
 
+## Terms
+- <domain term this task depends on> — <meaning> (<source>)   (omit when every term is clear)
+
 ## Acceptance Criteria
-- <testable behavior>
+- AC-01: <testable behavior, with the expected result> (<source>)
 
 ## Decision Triggers
 - <module boundary | navigation | public API | ... | none>
@@ -480,7 +484,7 @@ task: <task_id>
 
 ### 3b) `docs/ai/tasks/{task_id}/planning/implementation-plan.md`
 
-Purpose: executable step-by-step runnable checklist for Stage 4 TDD implementation. Each task is one acceptance criterion, 2–5 minutes of work. No placeholders, no TBD, no "implement similar to Task N".
+Purpose: executable step-by-step runnable checklist for Stage 4 TDD implementation. Each task is one behaviour that a test can check (§ Slicing and expected results). No placeholders, no TBD, no "implement similar to Task N".
 
 Required front matter:
 
@@ -507,9 +511,17 @@ Required structure per task (**`governed` mode** — full example with exact cod
 **Security / performance scope:** <checks from context-pack.quality_gate_plan>
 **Kotlin / Android static checks:** <lint/ktlint/detekt/spotless/formatter commands or an Unavailable-tool record (see § Unavailable-tool record)>
 
+## Acceptance map
+
+| AC | Expected result and its source | Test or check | Task | Evidence |
+|---|---|---|---|---|
+| AC-01 | Error state for a wrong password — Jira APP-42 AC 1 | `LoginViewModelTest.login emits error when credentials invalid` | 1 | `evidence/green-task-1.txt` |
+
 ---
 
-### Task 1: <acceptance criterion name>
+### Task 1: <observable behaviour>
+
+**AC:** AC-01
 
 **Files**
 - Modify: `app/src/main/java/com/example/LoginViewModel.kt`
@@ -551,10 +563,12 @@ Required structure per task (**`governed` mode** — full example with exact cod
 ### Task 2: ...
 ```
 
-**`fast` / `standard` mode variant** — the code block is optional (see `artifact_budget.implementation_plan_code_snippets: not_required`). Exact file path, exact test method name, exact command, and exact expected output/behavior remain mandatory — only the source-code body is dropped:
+**`fast` / `standard` mode variant** — the code block is optional (see `artifact_budget.implementation_plan_code_snippets: not_required`). Exact file path, exact test method name, exact command, and exact expected output/behavior remain mandatory — only the source-code body is dropped; the acceptance map stays:
 
 ```markdown
-### Task 1: <acceptance criterion name>
+### Task 1: <observable behaviour>
+
+**AC:** AC-01
 
 **Files**
 - Modify: `app/src/main/java/com/example/LoginViewModel.kt`
@@ -573,6 +587,18 @@ Required structure per task (**`governed` mode** — full example with exact cod
 (Module tests / Refactor / Commit / reviews rows unchanged from the governed example above.)
 ```
 
+#### Slicing and expected results
+
+**Slice by behaviour, not by time or layer.** A task ends with something a test or a named check can observe through the code's public surface. Usually that is one AC. Split an AC that holds several independently checkable behaviours; merge steps that prove nothing alone (an empty class, a mapper nobody calls yet) into the behaviour that needs them. No task is "the data layer" or "the UI". Work with no behaviour of its own, such as a build change or a refactor, is a task when a named check proves it: build, lint, or the existing tests still passing. If a task cannot be reviewed as one change, slice it again.
+
+**The acceptance map covers every AC.** One row per AC and check, with the ids from the requirements. An AC without a test names its manual or device check and who runs it. The Evidence column holds the **planned** path; results go to `execution.md` § Acceptance results at Stage 5, never into the plan. A task with no AC of its own names the AC it makes possible. A task graph uses the same ids in `ac`.
+
+**Plans approved before this rule** keep their tasks and approval. Do not rewrite them to add a map; Stage 5 then takes the ACs from `requirements/<task>.md`.
+
+**Expected values come from outside the code.** Take them from the AC, the approved design or API contract, or an independent example: a worked case from the PO, a real recorded response, a published standard. Never copy them from what the code prints now, and never compute them in the test with the same formula as the code. When no source gives the value, ask; do not pick one. A test that pins today's behaviour before a refactor is allowed: name it a characterization test. It proves only an AC that says behaviour stays the same; for that AC the source is the base revision, and the evidence is those tests green before and after the change.
+
+**RED still applies.** A named check replaces the failing test only when a row of `refs/compliance-policy.md § TDD exemption table` fits the task (a refactor with no behaviour change is `pure-refactor`, which the human confirms).
+
 #### Optional task graph
 
 Opt-in additive contract for `standard` / `governed` plans, schema
@@ -583,7 +609,7 @@ array of task IDs, and a nonempty `checks` array of check identifiers that
 the executable steps in the same plan map to actual tests and commands.
 IDs and array entries are unique. Referenced blockers must exist. Self edges
 and cycles are invalid. `examples/task-graph/implementation-plan.md` shows A/B/C.
-The graph supplements the existing per-AC RED/GREEN task structure.
+The graph supplements the existing per-behaviour RED/GREEN task structure.
 
 Validate with `scripts/task_graph.py --plan <plan> --validate` at Stage 3.
 Progress belongs only in the optional `task_graph` object of the existing
@@ -637,9 +663,11 @@ See `docs/task-graph-advisor.md` for usage and limits.
 
 **Failure modes — any of these means the plan must be rewritten before Stage 4 starts:**
 - `governed` mode: a task says "implement X" without showing the exact code.
-- `fast` / `standard` mode: a task omits the exact file path, exact test method name, exact command, or exact expected output/behavior — a bare restatement of the acceptance criterion with no method name or command is still a placeholder and still triggers rewrite, even though the code body itself is optional.
+- `fast` / `standard` mode: a task omits the exact file path, exact test method name (or the named check, for a task that fits a TDD exemption row), exact command, or exact expected output/behavior — a bare restatement of the acceptance criterion with no method name or command is still a placeholder and still triggers rewrite, even though the code body itself is optional.
 - A task says "write tests for the above" without naming the actual test method(s).
 - A task says "similar to Task N" — repeat the task's full content; tasks may be read independently.
+- An AC has no row in the acceptance map (plans approved before the map existed are exempt), or a row has no source for its expected result.
+- A task is a layer or a file group with no check of its own.
 - A test command is missing or says "run tests".
 - An expected output is missing or says "should pass".
 
@@ -723,14 +751,15 @@ owner: orchestrator
 last_updated_by_task: <task_id>
 ```
 
-Required sections: `## Owner`, `## Tech stack`, `## References` (links to related ADRs in `docs/ai/decisions/`), one or more free-form domain body sections, `## Does NOT do` (explicit boundary), and a trailing `## Change Log` table (`| Date | Task | Change |`).
+Required sections: `## Owner`, `## Tech stack`, `## References` (links to related ADRs in `docs/ai/decisions/`), `## Terms` (when the domain has words people mix up), one or more free-form domain body sections, `## Does NOT do` (explicit boundary), and a trailing `## Change Log` table (`| Date | Task | Change |`).
 
 **Update trigger (Stage 7) — create-or-update iff any of:**
 - `adr_required: true`, OR
 - `context-pack.json → module_impact_chain.estimated_build_scope` is `local-chain` or `full-project`, OR
-- `change_type: architecture_change`
+- `change_type: architecture_change`, OR
+- `context-pack.json → domain_terms` has a confirmed entry with `new: true` — then patch only `## Terms` and add the Change Log row. Confirmed means its `source` is a human answer, an approved ticket or an accepted ADR, not the agent's reading of the code. If the domain file does not exist yet, create it from the template with only what is known
 
-`workflow_mode` is deliberately **not** part of this condition — mode gates depth/verbosity of artifacts already required (same job `artifact_budget` does elsewhere), not whether this file is touched. If none of the three conditions hold, AUTO-SKIP — most tasks (single-module, no ADR) never touch this folder.
+`workflow_mode` is deliberately **not** part of this condition — mode gates depth/verbosity of artifacts already required (same job `artifact_budget` does elsewhere), not whether this file is touched. If none of these conditions hold, AUTO-SKIP — most tasks (single-module, no ADR, no new term) never touch this folder.
 
 **Editing semantics — section-level patch, never whole-file rewrite:** locate the `##` section(s) this task's requirements `Affected Areas` actually touch, rewrite only those sections' body text, leave every other section byte-for-byte untouched, and always append exactly one row to `## Change Log`. Modeled on how `handoff.md` already mixes agent-rewritten sections with one preserved section (here inverted: Change Log is the append-only part, domain sections are the ones surgically patched).
 
@@ -747,7 +776,12 @@ Required table:
 
 ### 5) `.project-orchestration/tasks/{task_id}/reports/execution.md`
 
-Purpose: final evidence manifest, gate log, task changelog, Artifact Integrity Check, applicable Skill Drift Check, and close status.
+Purpose: final evidence manifest, acceptance results, gate log, task changelog, Artifact Integrity Check, applicable Skill Drift Check, and close status.
+
+**Acceptance results** — filled at Stage 5, one row per AC and check:
+
+| AC | Result (PASS / FAIL / NOT_RUN / BLOCKED) | Evidence | Owner if not PASS |
+|---|---|---|---|
 
 Required Task Changelog section:
 
@@ -1079,7 +1113,7 @@ Required when design-doc trigger is not met:
 - AUTO-SKIP for design doc written to `skip-log.json` with the trigger reason,
 
 Required (all modes, unless a line says otherwise):
-- `implementation-plan.md` exists with exact files, test commands, RED/GREEN/commit steps, no placeholders, within § Artifact budget (`fast`: no plan file — one TDD task, id = `task_id`),
+- `implementation-plan.md` exists with exact files, test commands, RED/GREEN/commit steps, an acceptance map covering every AC (unless the plan was approved before the map existed), no placeholders, within § Artifact budget (`fast`: no plan file — one TDD task, id = `task_id`),
 - `plan_approval` recorded in `standard` / `governed` (`workflows/standard.md § Plan approval`; not applicable in `fast`),
 - Android memo exists if Android-specific,
 - approved or deferred ADR-lite linked if one was required,
@@ -1091,7 +1125,8 @@ Required (all modes, unless a line says otherwise):
 This gate is checked **per implementation task**, not per stage. Stage 4 does not proceed to coding a task until this gate passes for that task.
 
 Required:
-- test target identified for this acceptance criterion,
+- test target identified for this task's acceptance criterion,
+- the expected value has a source outside the code, or the task is a confirmed `pure-refactor` (§ Slicing and expected results),
 - failing test written and recorded,
 - RED evidence observed and path recorded in `evidence/red-<task-id>.txt`,
 - failure confirmed to be for the right reason (feature missing, not import/syntax error).
@@ -1104,7 +1139,7 @@ Required:
 - All **required** evidence items for the task's `change_type` collected (see Evidence Gate Matrix below),
 - `kotlin_static_analysis_pass` collected for every Kotlin product-code change,
 - Active architecture-map tool update run if `graph_impact ≥ medium`,
-- acceptance coverage checked,
+- acceptance coverage checked: every AC has a row in `execution.md` § Acceptance results; PASS needs an evidence file that exists and shows it, a FAIL goes back to Stage 4; NOT_RUN and BLOCKED name an owner (`fast`: the same, in `task-summary.md`),
 - defect fix: `evidence/bug-record.md` has the result of the original reproduction; NOT_RUN or BLOCKED names its owner and follows `refs/bug-investigation.md` § 6,
 - `module_impact_chain.build_order` modules all built successfully (if module_impact_chain present),
 - all required rows from `regression_test_matrix` and `quality_gate_plan` have evidence or an explicit blocker/deferred follow-up.

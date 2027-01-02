@@ -33,6 +33,8 @@ that has already happened at least once (see docs review AOO-004/016/019/020):
  14. context budget       — SKILL.md stays small and routes to workflows/fast.md
                             or workflows/standard.md; every `file § section`
                             pointer names a section that exists
+ 15. planning             — tasks are checkable behaviours, every AC maps to a
+                            test and evidence, expected values have a source
 
 A line may mention a retired path only when it also contains the word
 "legacy" (migration guidance). CHANGELOG and docs/*Review* files are history
@@ -66,6 +68,8 @@ RETIRED_PATTERNS: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
      re.compile(r"same field name as `tooling-preflight\.sh --json`")),
     ("session-path: use .project-orchestration/tasks/{task_id}/session.json",
      re.compile(r"memory/session\.json")),
+    ("planning: size a task by behaviour, not minutes",
+     re.compile(r"(?i)^(?=.*\btask).*\d\s*[–-]\s*\d+\s*min")),
 )
 
 
@@ -695,6 +699,30 @@ def check_evidence_contract(root: str) -> Iterable[Finding]:
             yield Finding(path, 0, "evidence: missing optional contract reference", needle)
 
 
+PLANNING_RULES: Tuple[Tuple[str, str], ...] = (
+    (CONTRACTS_DOC, "**Slice by behaviour, not by time or layer.**"),
+    (CONTRACTS_DOC, "**The acceptance map covers every AC.**"),
+    (CONTRACTS_DOC, "**Expected values come from outside the code.**"),
+    (CONTRACTS_DOC, "an acceptance map covering every AC"),
+    (CONTRACTS_DOC, "every AC has a row in `execution.md` § Acceptance results"),
+    (CONTRACTS_DOC, "**RED still applies.**"),
+    (CONTRACTS_DOC, "**Plans approved before this rule**"),
+    (STAGES_DOC, "domain_terms in context-pack"),
+    (STANDARD_DOC, "§ Slicing and expected results"),
+    (STANDARD_DOC, "`execution.md` § Acceptance results"),
+    (FAST_DOC, "only the human changes it"),
+    (FAST_DOC, "never from what the code returns now"),
+    ("templates/architecture-domain.md", "## Terms"),
+)
+
+
+def check_planning_rules(root: str) -> Iterable[Finding]:
+    """Tasks are sliced by behaviour; AC, expected source, test and evidence stay linked."""
+    for path, needle in PLANNING_RULES:
+        if needle not in "\n".join(lines_or_empty(root, path)):
+            yield Finding(path, 0, "planning: rule missing", needle)
+
+
 SKILL_MAX_BYTES = 18000
 # `file § name` closed by a backtick is exact; without one, prose may follow the name.
 SECTION_POINTER = re.compile(r"((?:refs|workflows|docs)/[\w./-]+\.md|SKILL\.md)(`?)\s*§\s*([^`│|;]+)(`?)")
@@ -737,7 +765,7 @@ CHECKS: Tuple[Callable[[str], Iterable[Finding]], ...] = (
     check_skipped_stage, check_read_phase_git, check_team_docs_lifecycle,
     check_tdd_exemptions, check_fast_path, check_single_session_schema, check_model_routing,
     check_delivery_workflow, check_run_mode, check_bug_investigation, check_mode_consistency, check_versions, check_task_graph,
-    check_evidence_contract, check_context_budget,
+    check_evidence_contract, check_context_budget, check_planning_rules,
 )
 
 

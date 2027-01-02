@@ -42,7 +42,7 @@ If team docs is active and `TEAM_DOCS_MODE: coordination` and this is a new task
 
 ## Stage 1 — Discovery
 
-Read task sources, architecture map, relevant history metadata, and derive `change_type`, impact, and final `workflow_mode`. Load `refs/stage-contracts.md § Stage 1`, `refs/contracts-and-artifacts.md § context-pack.json`, `refs/contracts-and-artifacts.md § AI-authored artifact rules`, and `refs/compliance-policy.md § Autonomy policy` (when to ask the human); load `refs/sub-agents.md` when `graph_impact ≥ medium` or multi-module.
+Read task sources, architecture map, relevant history metadata, and derive `change_type`, impact, and final `workflow_mode`. When a domain word is ambiguous, check `docs/ai/architecture/<domain>.md` § Terms and accepted ADRs before asking; record it in `domain_terms`. Load `refs/stage-contracts.md § Stage 1`, `refs/contracts-and-artifacts.md § context-pack.json`, `refs/contracts-and-artifacts.md § AI-authored artifact rules`, and `refs/compliance-policy.md § Autonomy policy` (when to ask the human); load `refs/sub-agents.md` when `graph_impact ≥ medium` or multi-module.
 
 ## Stage 1.5 — Clarification & Synthesis
 
@@ -58,7 +58,7 @@ ADR trigger check is mandatory in every mode. Load `refs/stage-contracts.md § S
 
 ## Stage 3 — Design split + Executable Plan
 
-No product-code changes. Produce `design/design-doc.md` only when its trigger is met, plus required planning artifacts, command/version snapshot, Kotlin/Android rule checklist when applicable, `implementation-plan.md`, `handoff.md`, code owner, branch, and `commit_policy`. In `fast`, Stage 3 only sets code owner, branch and `commit_policy` (no plan, design or handoff file; the whole change is one TDD task whose id is the `task_id`). Load `refs/stage-contracts.md § Stage 3`, `refs/contracts-and-artifacts.md § design-doc.md` (when its trigger is met), `refs/contracts-and-artifacts.md § implementation-plan.md`, `refs/contracts-and-artifacts.md § handoff.md`, `refs/contracts-and-artifacts.md § Kotlin / Android rule checklist` (Kotlin product code), `refs/contracts-and-artifacts.md § Gate E`, `refs/android-cli-compatibility.md`, and the playbook for the task type in `refs/playbooks.md`.
+No product-code changes. Slice the work by checkable behaviour and map every AC to its test and evidence (`refs/contracts-and-artifacts.md § Slicing and expected results`). Produce `design/design-doc.md` only when its trigger is met, plus required planning artifacts, command/version snapshot, Kotlin/Android rule checklist when applicable, `implementation-plan.md`, `handoff.md`, code owner, branch, and `commit_policy`. In `fast`, Stage 3 only sets code owner, branch and `commit_policy` (no plan, design or handoff file; the whole change is one TDD task whose id is the `task_id`). Load `refs/stage-contracts.md § Stage 3`, `refs/contracts-and-artifacts.md § design-doc.md` (when its trigger is met), `refs/contracts-and-artifacts.md § implementation-plan.md`, `refs/contracts-and-artifacts.md § handoff.md`, `refs/contracts-and-artifacts.md § Kotlin / Android rule checklist` (Kotlin product code), `refs/contracts-and-artifacts.md § Gate E`, `refs/android-cli-compatibility.md`, and the playbook for the task type in `refs/playbooks.md`.
 
 If team docs is active and `TEAM_DOCS_MODE: coordination`, reconcile `locks.json` to the final file list. In `knowledge` mode, skip this step.
 
@@ -93,7 +93,7 @@ For connected device tests, optional `scripts/android_verify.py` probes a
 selected serial and discovers the actual Gradle task before execution. Follow
 `docs/android-verification.md` and record tool/server/device blockers honestly.
 
-Run Evidence Gate Matrix items for `change_type`; update Graphify when `graph_impact ≥ medium`. Load `refs/stage-contracts.md § Stage 5`, `refs/contracts-and-artifacts.md § Evidence Gate Matrix`, `refs/contracts-and-artifacts.md § Gate F`, `refs/contracts-and-artifacts.md § execution.md`, and `refs/android-cli-compatibility.md` for command support/fallbacks.
+Run every check in the plan's acceptance map and write the results to `execution.md` § Acceptance results. Run Evidence Gate Matrix items for `change_type`; update Graphify when `graph_impact ≥ medium`. Load `refs/stage-contracts.md § Stage 5`, `refs/contracts-and-artifacts.md § Evidence Gate Matrix`, `refs/contracts-and-artifacts.md § Gate F`, `refs/contracts-and-artifacts.md § execution.md`, and `refs/android-cli-compatibility.md` for command support/fallbacks.
 
 ## Stage 6 — QA gate
 

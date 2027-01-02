@@ -592,6 +592,7 @@ All task types start with Stage -1.
   Skill Drift Check only when skill files changed. No product-code changes.
         │
         ▼
+  new domain term (§ Terms only) OR
   adr_required OR estimated_build_scope∈{local-chain,full-project}
   OR change_type=architecture_change ?
         │

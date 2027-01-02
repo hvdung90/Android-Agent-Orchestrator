@@ -200,6 +200,7 @@ guard_conditions:
 output_produces:
   - docs/ai/tasks/{task_id}/discovery/<task>.md  (raw discovery notes; AUTO-SKIP when workflow_mode = fast — findings recorded inline in session.json instead)
   - docs/ai/tasks/{task_id}/clarification/context-pack.json (partial — sources, graph_path, graph_impact, change_type, history_context if read; AUTO-SKIP when workflow_mode = fast — content inlined into session.json["context"] instead)
+  - domain_terms in context-pack when a word in the brief can mean two things: look it up in docs/ai/architecture/<domain>.md § Terms, then accepted ADRs, then the code; still unclear → a Stage 1.5 question, never a guess
   - impact_assessment, regression_test_matrix, quality_gate_plan, follow_up_watchlist drafted in context-pack for code-touching tasks
   - module_impact_chain populated if graph_impact >= medium (Gradle Module Impact Analyzer)
   - .project-orchestration/tasks/{task_id}/skip-log.json appended if Gradle Module Impact Analyzer auto-skipped
@@ -399,7 +400,7 @@ guard_conditions:
 output_produces:
   - docs/ai/tasks/{task_id}/design/design-doc.md (design doc; MANDATORY when workflow_mode = governed OR graph_impact >= medium OR ADR-lite was triggered; otherwise AUTO-SKIP)
   - docs/ai/tasks/{task_id}/planning/<task>.md (planning doc; AUTO-SKIP when workflow_mode = fast)
-  - docs/ai/tasks/{task_id}/planning/implementation-plan.md (executable TDD plan; MANDATORY in standard / governed — no placeholders; includes regression/security/performance checks. AUTO-SKIP in fast: the whole change is one TDD task with id = task_id)
+  - docs/ai/tasks/{task_id}/planning/implementation-plan.md (executable TDD plan; MANDATORY in standard / governed — no placeholders; one task per checkable behaviour; acceptance map AC → expected result and source → test → evidence; includes regression/security/performance checks. AUTO-SKIP in fast: the whole change is one TDD task with id = task_id)
   - kotlin_android_versions and kotlin_android_rule_checklist written to context-pack / implementation-plan when Kotlin product code is touched
   - docs/ai/tasks/{task_id}/android-memo/<task>.md (Android skills memo, if Android-specific — auto-skip written to skip-log if omitted)
   - docs/ai/tasks/{task_id}/handoff.md (generated when code_owner is confirmed; MANDATORY in standard / governed. AUTO-SKIP in fast unless the code owner changes)
@@ -639,7 +640,7 @@ guard_conditions:
   - no product-code changes allowed
   - if ADR exists: status must become Accepted, Deferred, or Superseded
   - if architecture-doc trigger met (adr_required OR estimated_build_scope in {local-chain, full-project}
-    OR change_type: architecture_change): section-level patch only, never whole-file rewrite;
+    OR change_type: architecture_change OR a confirmed new domain term, which patches § Terms only): section-level patch only, never whole-file rewrite;
     Change Log section always appended; otherwise AUTO-SKIP
   - Task Changelog must summarize behavior changes, not just file diffs
   - Artifact Integrity Check must pass or list blockers
